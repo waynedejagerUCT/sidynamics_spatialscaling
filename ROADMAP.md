@@ -108,7 +108,7 @@ All v1 and v2 output MD5-verified and on the external HDD; run statistics and ve
 |---|---|---|---|
 | C1 | NEMO reader: grid, masks, record loading and version switch done (`scripts/kinematics.py`); open: shared multi-file time-series reader; U/V positions for G1 | 🟡 | — |
 | C2 | Readers for OSI455_merged, OSI455_single, S2S_inv (format TBC, B7) and raw S2S (6–20 h pairs), one stream each: vectors rebuilt from physical start and end points (never projected `dX`/`dY`); per-pixel windows, uncertainty, flags (`scripts/satdrift.py`) | ⬜ | — |
-| C3 | Lagrangian time matching (decided 2026-11-30, design note D2): model parcel seeded at each observed start position and t0, advected to t1 through the 3 h means; compare mean velocity over the window at midpoint geometry. Windows: merged nominal 12–12 UTC (±3 h shift sensitivity); single per-pixel `t0`/`t1`; S2S_inv its 24 h bin; raw S2S 6–20 h. Duration classes never pooled. Eulerian window mean kept as a diagnostic | ⛔ | C1, C2 |
+| C3 | Lagrangian time matching (decided 2026-11-30, design note D2): model parcel seeded at each observed start position and t0, advected to t1 through the 3 h means (Parcels 3.1.4, RK4, native C-grid); compare mean velocity over the window at midpoint geometry. Windows: merged nominal 12–12 UTC (±3 h shift sensitivity); single per-pixel `t0`/`t1`; S2S_inv its 24 h bin; raw S2S 6–20 h. Duration classes never pooled. Eulerian window mean kept as a diagnostic | ⛔ | C1, C2 |
 | C4 | Spatial comparability (design note D1, D4, D5): parcels at each product's native nodes (optional multi-parcel tracking-window average); coast and open-ocean mask along the whole path; native cell-corner tensor at midpoint geometry; aggregation onto common EASE2 boxes (150/225/300 km, optional 450/600 km) with midpoint-area weights. Open: time-threshold masking (gaps in tensor fields) | ⛔ | C1, C2, C3 |
 | C5 | Correlated-error Monte Carlo through each product's route at every rung (native to coarsest) and per duration class (~24 h; raw S2S 6–20 h): significance and noise-bias correction of squared quantities | ⛔ | C2, C4, B3 (interim OK) |
 | C6 | v2 ORCA2–ORCA05 copied locally (2026-11-11); all 35 `.nc` files per member match the HPC MD5 lists; read through `DATA_ROOTS["v2"]` | ✅ | — |
@@ -165,7 +165,7 @@ All v1 and v2 output MD5-verified and on the external HDD; run statistics and ve
 
 | ID | Task | Status | Blocked by |
 |---|---|---|---|
-| G1 | Parcels/OpenDrift setup with native C-grid velocities; seeding strategy | ⛔ | C1, C6 |
+| G1 | Parcels 3.1.4 set-up (decided 2026-11-30, design note D2): `from_nemo` on native C-grid velocities, periodic halo, RK4 with steps aligned to the 3 h records, step-in-time records; shared with C3; seeding strategy for multi-day trajectories | ⛔ | C1, C6 |
 | G2 | Observed trajectories from chained OSI455 daily vectors (nominal flags; and buoys, B5) | ⛔ | C2 |
 | G3 | Pathways, cumulative distance, retention zones | ⛔ | G1, G2 |
 | G4 | Single-parcel and pair dispersion | ⛔ | G1, G2 |

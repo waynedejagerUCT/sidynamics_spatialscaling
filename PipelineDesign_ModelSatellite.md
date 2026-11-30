@@ -160,7 +160,7 @@ The floor serves two purposes:
 **Native grids, never resampled.** Each satellite product stays on its own grid: OSI455_merged and OSI455_single on 75 km EASE2, raw S2S on 62.5 km polar stereographic, S2S_inv on its delivered grid (assumed 75 km EASE2, TBC).
 
 **Model at the product's nodes, as parcels.** Each ORCA member is sampled at each product's native nodes, separately for each product. The model therefore exists once per product grid, not on one shared base grid.
-- Sampling means seeding a model parcel at each observed start position and start time and advecting it to the end time (D2). The polar-frame model velocity (U/V → T, D3) is interpolated to the parcel position at each step. The interpolation stencil uses ocean points only, along the whole path; a parcel whose stencil touches land at any step is masked (D5).
+- Sampling means seeding a model parcel at each observed start position and start time and advecting it to the end time (D2). The model velocity is interpolated to the parcel position on the native C-grid (Parcels `cgrid_velocity`, D2), not averaged to T first; displacements are rotated into the polar frame afterwards (D3). A parcel that enters a cell with a land face (`umask` or `vmask` = 0) at any step is masked (D5), so no result depends on interpolation next to the coast.
 - **Aliasing caveat:** point-sampling ORCA025 or ORCA05 at 62.5–75 km folds the model's sub-node variance into the native rung. The observations, by contrast, are smoothed by the tracking window. This inflates the model's native-rung variance ratio. ORCA2 (~94 km) is the opposite case: sampling at 62.5 km interpolates it, and it is flagged as resolution-limited.
 - **Optional observation operator (open, §11):** seed many parcels across the CMCC tracking window at each OSI455 node (a 137.5 km disk, or a 62.5 km square for flag 20; ATBD §3.2) and average their displacements. Model and observation then share the retrieval's spatial filter, and the filter follows the ice as the tracked block does. This option directly controls the aliasing above. For raw S2S it cannot be matched, because the image pixel size, and hence window size, is undocumented (L21 §2.3); for S2S_inv it depends on the footprint the author reports (TBC).
 - **Footprint vs grid spacing** is considered separately for every product and member: a shared grid does not mean a shared footprint (S2S_inv on the OSI455 grid would still have its own footprint).
@@ -183,7 +183,15 @@ The floor serves two purposes:
 
 ### D2. Temporal matching
 
-**Decided 2026-11-30: Lagrangian per node, for every product.** Each observed vector defines a start position, a start time t0 and an end time t1. A model parcel is seeded at the observed start position at t0 and advected to t1 through the 3 h mean velocities. Each 3 h mean is held constant over its own record (RK2 within records). The comparison quantity is the **mean velocity over the window**, u = (x1 − x0)/(t1 − t0), for both observation and model. It is labelled at the window midpoint in time and placed at the midpoint position (midpoint geometry, D4). Observed positions and times drive the seeding; observed velocities enter only at the comparison.
+**Decided 2026-11-30: Lagrangian per node, for every product.** Each observed vector defines a start position, a start time t0 and an end time t1. A model parcel is seeded at the observed start position at t0 and advected to t1 through the 3 h mean velocities. Each 3 h mean is held constant over its own record (RK4 within records; trajectory engine below). The comparison quantity is the **mean velocity over the window**, u = (x1 − x0)/(t1 − t0), for both observation and model. It is labelled at the window midpoint in time and placed at the midpoint position (midpoint geometry, D4). Observed positions and times drive the seeding; observed velocities enter only at the comparison.
+
+**Trajectory engine (decided 2026-11-30): Parcels 3.1.4**, chosen for scientific robustness over Parcels 4.0 and OpenDrift. Its curvilinear C-grid velocity interpolation is the published and validated scheme (Delandmeter & van Sebille 2019); 4.0 reimplements the grid layer and is not yet independently validated, and OpenDrift has no native NEMO reader, so it would need velocities averaged to T and rotated first. Settings:
+- `FieldSet.from_nemo` on native `sivelu`/`sivelv` with the F-point coordinates (`glamf`/`gphif`), so velocities use `cgrid_velocity` and there is no flow through coastal faces; `siconc` and other tracers use `cgrid_tracer`.
+- Zonal periodicity through a Parcels periodic halo, after the ORCA duplicate columns are removed (`interior_cols` for ORCA05).
+- Missing ice velocities set to 0; such parcels are caught by the `siconc` path test (D5).
+- **RK4**, with a fixed step that divides 3 h exactly (e.g. 15 min), aligned to the record boundaries, so no RK step straddles the velocity jump between records.
+- Each 3 h mean held constant over its record by placing two copies on the time axis, at the record start and just before its end; Parcels' linear time interpolation then reproduces a step function.
+- The final step of each parcel is shortened so it lands exactly on its own t1, not interpolated afterwards.
 
 | Stream | Window used | Notes |
 |---|---|---|
@@ -198,7 +206,7 @@ The floor serves two purposes:
 
 **Inertial motion (hypothesis to test, not a reason to exclude).** The inertial period at 65°S is ~13.2 h. The 6–20 h pairs bracket it, so they sample inertial oscillation at different phases (pairs near ~13 h average over roughly one cycle), whereas the model's ocean forcing (GLORYS) is daily, linearly interpolated (tech ref), and so carries no ocean inertial currents. A model–raw S2S misfit that varies with pair duration within 6–20 h, and is absent at 24 h, would be consistent with this.
 
-**Eulerian diagnostic.** Option (a), the overlap-weighted Eulerian mean of the 3 h records over each window at the fixed node, is kept as a diagnostic. Measured against Lagrangian for daily OSI455 windows (ORCA025, July, RK2 through the 3 h means, then box-averaged):
+**Eulerian diagnostic.** Option (a), the overlap-weighted Eulerian mean of the 3 h records over each window at the fixed node, is kept as a diagnostic. Measured against Lagrangian for daily OSI455 windows (ORCA025, July, prototype RK2 through the 3 h means, then box-averaged):
 
 | L (km) | velocity difference | ζ difference | ζ rms |
 |---|---|---|---|
@@ -207,7 +215,7 @@ The floor serves two purposes:
 | 225 | 0.27 km/day | 9e-9 (2%) | 4.6e-7 |
 | 300 | 0.23 km/day | 6e-9 (1.5%) | 3.9e-7 |
 
-At L ≥ 150 km the difference is about 10× below the noise floor for daily windows. It grows roughly as T², so it matters most for chained trajectories (§8). The RGI implementation takes ~1 min per day per member.
+At L ≥ 150 km the difference is about 10× below the noise floor for daily windows. It grows roughly as T², so it matters most for chained trajectories (§8). These numbers come from a scratchpad prototype (RK2 with a regular-grid interpolator on T-point velocities) and are to be re-run with the Parcels set-up. In production the Eulerian diagnostic samples the same Parcels fields with stationary parcels, so that the Lagrangian–Eulerian difference contains no interpolation difference.
 
 **Where Lagrangian methods do not apply.** These stay Eulerian, or are Eulerian fields sampled along the parcel paths:
 
@@ -230,7 +238,7 @@ Options: (a) east/north; (b) EASE2 x/y projected components; (c) the **polar gri
 - It shares its orientation with both satellite grids.
 - The rotation is exactly the longitude. The convergence angle you were worried about is only singular at the pole, which carries no ice in the Southern Hemisphere.
 - Observation vectors are rebuilt from the start and end positions (OSI455 `lat1`/`lon1`; S2S end points by inverse projection), never from `dX`/`dY` directly, because of the anisotropic LAEA error in §2.
-- Model: average U/V to T, then project onto the local i/j axis vectors taken from the `domain_cfg` positions (verified in §4).
+- Model: Parcels interpolates the native U/V on the C-grid and rotates i/j to east/north internally (D2). Model displacements are then expressed in the polar frame like the observations. Averaging U/V to T and projecting onto the local i/j axis vectors from `domain_cfg` (verified in §4) remains the route for the Eulerian C-grid diagnostics.
 - For moving cells, the frame is taken at the cell's midpoint centre. The extra rotation over a window is negligible, and the frame-invariant quantities are unaffected.
 
 ### D4. Operator: cell-corner tensor, then tensor aggregation
@@ -274,7 +282,7 @@ The native C-grid operators stay for D6 and for the model-only hierarchy work. D
 
 Node-level tests:
 - **Observations:** OSI455_merged flags {20, 30}, **April–September only**; 21 and 22 kept in a separate tag for sensitivity tests; 23–25 excluded. OSI455_single flags {20, 30}, April–October (October carries its ramped-up uncertainty, 1 Nov excluded); 21 tagged as for merged. Raw S2S flag 0, which already excludes coast and MIZ (flag 5) and requires SIC > 40% (L21 §2.3), and 6–20 h pairs only. S2S_inv: its own validity and coverage fields (TBC), with a minimum coverage per vector once its definition is known.
-- **Model, along the whole path:** `siconc > 0.15` at the parcel position (an Eulerian field sampled along the path, D2) and an interpolation stencil wholly over ocean, at every step from t0 to t1. A parcel that fails at any step invalidates every cell it is a corner of.
+- **Model, along the whole path:** `siconc > 0.15` at the parcel position (an Eulerian field sampled along the path, D2) and no land face (`umask`/`vmask` = 0) on the cell containing the parcel, at every step from t0 to t1. A parcel that fails at any step invalidates every cell it is a corner of.
 - **Coast:** the four-corner rule gives at least one cell of buffer from land, matching the coverage ≥ 0.9 criterion from the coastal test (§4). Removal of coastal artefacts is verified in §11.
 - No pole hole is needed in the Southern Hemisphere. Swath edges are handled by the S2S flags.
 - The model is sampled only at observation-valid nodes and windows.
@@ -315,7 +323,7 @@ Node-level tests:
 | `scripts/sphere_ops.py` (new) | sphere geometry, polar frame, gnomonic cells, `green_tensor` on polygons, derived invariants (ζ, δ, σ_n, σ_s, D, W) |
 | `scripts/satdrift.py` (new) | readers for OSI455_merged, OSI455_single, S2S_inv (format TBC) and raw S2S (6–20 h pairs), each returning standard vectors (start and end positions, per-pixel window, σ, flags, product tag, duration class); S2S triplet noise and geolocation-bias estimate |
 | `scripts/comparison_grid.py` (new) | native node and dual-cell definitions per product; midpoint cell geometry; EASE2 box ladder (membership by start position); tensor aggregation with midpoint-area and fractional-overlap weights; shared and joint masks; coverage |
-| `scripts/advect.py` (new) | per-node parcel seeding at observed start position and t0; advection to t1 (RK2, 3 h means held constant per record); ocean-only stencil and `siconc` checked along the path; optional multi-parcel tracking-window seeding; Eulerian window mean as diagnostic; later OceanParcels for G |
+| `scripts/advect.py` (new) | Parcels 3.1.4 wrapper: `from_nemo` field set per member (native C-grid, periodic halo, step-in-time records); per-node seeding at observed start position and t0; RK4 to each parcel's own t1; land-face and `siconc` tests along the path; optional multi-parcel tracking-window seeding; Eulerian diagnostic with stationary parcels; also the engine for section G |
 | `scripts/uncertainty.py` (new) | correlated-noise Monte Carlo |
 | `preprocessing/build_obs_intermediates.py` | Level 1 files, one stream per product (OSI455_merged, OSI455_single, S2S_inv, raw S2S) |
 | `preprocessing/build_model_intermediates.py` | Level 2 files per member and window (Lagrangian and Eulerian) |
@@ -350,12 +358,12 @@ Outputs:
    - for OSI455, the aggregated tensor equals Green's theorem on the box boundary, to the tangent-plane tolerance;
    - for raw S2S (and S2S_inv if its grid differs) with fractional weights, the departure from the box-boundary integral is quantified on linear and vortex fields;
    - the aggregate of a linear field is exact at every rung.
-4. **Coastal artefacts:** on a rotation field at the Weddell and Ross coasts, the shared mask (four-corner rule plus ocean-only model stencil) removes the −22% to −29% coastal bias (§4) at the native rungs and in partly covered boxes.
+4. **Coastal artefacts:** on a rotation field at the Weddell and Ross coasts, the shared mask (four-corner rule plus the land-face test along the parcel path) removes the −22% to −29% coastal bias (§4) at the native rungs and in partly covered boxes.
 
 5. **Moving cells over long windows:** solid-body rotation and uniform strain advected over 24 h and 72 h, to check midpoint geometry. Over a large rotation angle, straight-line displacements give a small, predictable bias.
 6. **Aggregation identity with midpoint geometry:** the box-boundary integral at midpoint geometry against the midpoint-area-weighted aggregate of the native cells.
 7. **Lagrangian divergence check:** Green's-theorem δ against ln(A1/A0)/T on synthetic and real cells.
-8. **Parcel integration:** RK2 through constant-within-record 3 h means against a fine-step reference, for 6–20 h and 24 h windows, including windows that start and end inside a record.
+8. **Parcel integration:** Parcels RK4 through constant-within-record 3 h means against a fine-step reference (and the scratchpad RK2 prototype), for 6–20 h and 24 h windows, including windows that start and end inside a record; check the exact landing on t1 and the step-in-time records; solid-body rotation on the ORCA grid across the periodic seam.
 
 **Open decisions:**
 - Masking by time thresholds (D5), e.g. corner-window skew for OSI455_single; weigh against gaps in the tensor fields. Next discussion.

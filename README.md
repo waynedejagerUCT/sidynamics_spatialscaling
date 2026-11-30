@@ -57,7 +57,8 @@ deployments.
 **Lagrangian simulation**
 
 Synthetic ice parcels are seeded and advected through each velocity field using
-[OceanParcels](https://oceanparcels.org/) or [OpenDrift](https://opendrift.github.io/).
+[Parcels](https://parcels-code.org/) 3.1.4, which interpolates the native NEMO
+C-grid velocities directly (choice and settings: design note D2).
 
 **Diagnostics**
 
