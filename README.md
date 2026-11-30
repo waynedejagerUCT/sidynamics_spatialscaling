@@ -45,8 +45,14 @@ deployments.
   coarse to fine: ORCA2, ORCA1, ORCA05, ORCA025, GLOB16.
 - Satellite drift retrievals, kept as three separate streams: OSI455_merged
   (daily, multi-sensor, 75 km), OSI455_single (daily, AMSR2, 75 km, true
-  per-pixel times) and OSISAF S2S swath-to-swath drift (62.5 km); locations
-  under [Data](#data).
+  per-pixel times) and S2S. The S2S stream is S2S_inv (swath-to-swath vectors
+  inverted into 24 h bins by the S2S author; awaited, details to be confirmed),
+  with raw OSISAF S2S swath-to-swath drift (62.5 km, ~6–20 h pairs only) as a
+  secondary sub-daily stream; locations under [Data](#data).
+- Kinematics are Lagrangian wherever possible: model parcels are seeded at each
+  observed start position and time and followed over the observed window
+  (design note D2, which also lists the analyses that stay Eulerian, such as
+  concentration and the Eq. 1 budget).
 
 **Lagrangian simulation**
 
@@ -245,7 +251,7 @@ is pointed at the HDD. Variant runs are read with
 │                             true sensing-time t0/t1 maps; 2019 only (SH files only)
 └── S2S/                      OSISAF S2S swath-to-swath drift, 62.5 km (polar stereographic)
     └── <YYYY>/<MM>/<DD>/     Per-swath-pair files (AMSR2), <DD> = end-swath day;
-                              currently 13–31 Jul 2019 only
+                              currently 13–31 Jul 2019 only (raw S2S; S2S_inv not yet held)
 ```
 
 ## Open gaps and decisions
@@ -258,8 +264,11 @@ below are unresolved choices that shape the analysis.
 
 **Observational data**
 
-- **Swath coverage:** OSISAF S2S is held only for 13–31 Jul 2019; decide whether
-  to acquire more (B2).
+- **S2S_inv:** awaited from the S2S author; bin convention, grid (assumed 75 km
+  EASE2), position convention, footprint, uncertainty and period are to be
+  confirmed (B7; design note §2).
+- **Swath coverage:** raw S2S is held only for 13–31 Jul 2019; extending it is
+  lower priority once S2S_inv arrives (B2).
 - **Season coverage:** OSI455_merged March and October 2019 are almost entirely
   wind-blended, so merged is usable April–September only; OSI455_single covers
   April–October.
@@ -272,11 +281,14 @@ below are unresolved choices that shape the analysis.
 
 **Diagnostics**
 
-- **Time matching:** open decision (design note D2; C3): averaging the 3-hourly
-  model over each satellite window, or following ice parcels through it. Windows
-  range from ~2 h (S2S) to 24 h, and only OSI455_single and S2S carry true
-  observation times. Time-sensitive metrics such as the meandering index also
-  need model trajectories subsampled to the satellite timestep (G5).
+- **Time matching:** decided as Lagrangian (design note D2; C3). Open within it:
+  the ±3 h timing sensitivity for OSI455_merged and the S2S_inv bin convention.
+  Time-sensitive metrics such as the meandering index also need model
+  trajectories subsampled to the satellite timestep (G5).
+- **Masking:** coast and open-ocean masks are required for a valid tensor and
+  are decided; masking by time thresholds (e.g. corner-window skew) needs further
+  discussion, since large gaps in the tensor fields are themselves a problem
+  (design note D5, §11; C4).
 - **Spatial comparability:** open choices are listed in design note §11:
   smoothing the model like the OSI455 tracking window, the box coverage
   threshold, the 450/600 km rungs, the error correlation length, and a
