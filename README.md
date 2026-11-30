@@ -8,7 +8,8 @@
 | [`ROADMAP.md`](ROADMAP.md) | Analysis roadmap: per-task status and blockers, and model run progress per member. Update as work completes. |
 | [`ProjectOutline.md`](ProjectOutline.md) | The scientific goals and research objectives (RO2, RO3). Use it to inform analysis and diagnostic choices. |
 | [`TechnicalScientificReference_SEAICE_DYN_003_v5.md`](TechnicalScientificReference_SEAICE_DYN_003_v5.md) | How the `SEAICE_DYN_003` model output was generated: configuration, set-up, compute environment and the reason for each scientific choice. |
-| [`source material/`](source%20material/DIGEST.md) | How the satellite drift products were generated: OSI-455 ATBD and PUM, and Lavergne et al. (2021) for S2S. Start with `DIGEST.md`. These take priority over file metadata for product details. |
+| [`PipelineDesign_ModelSatellite.md`](PipelineDesign_ModelSatellite.md) | Design note for the model–satellite comparability pipeline: product inventory, operator tests, effective resolution, noise floors, decisions (D1–D5), module layout, verification and open decisions (§11). Under review. |
+| [`source material/`](source%20material/DIGEST.md) | How the satellite drift products were generated: OSI-455 ATBD and PUM, and Lavergne et al. (2021) for S2S. Start with `DIGEST.md`; the PDFs are kept local and are not committed. These take priority over file metadata for product details. |
 
 ## Aim
 
@@ -16,9 +17,9 @@ This project establishes whether, and at what spatial scales, a sea-ice model
 reproduces the observed Antarctic sea-ice state and the balance of processes that
 drives it. A NEMO-SI3 resolution hierarchy (2° to 1/4° run; 1/16° planned), run
 standalone under fixed ERA5 and GLORYS12 forcing, is compared with satellite-derived
-drift at a common effective scale. Every consistency statement names that scale, and
-only differences beyond satellite retrieval uncertainty are treated as model
-deficiencies.
+drift on a ladder of stated scales, each defined by box size. Every consistency
+statement names its scale, and only differences beyond satellite retrieval
+uncertainty are treated as model deficiencies.
 
 Two kinematic tests are applied across the hierarchy:
 
@@ -42,8 +43,10 @@ deployments.
 
 - NEMO SI3 (`SEAICE_DYN_003`) ice velocity fields at multiple grid resolutions,
   coarse to fine: ORCA2, ORCA1, ORCA05, ORCA025, GLOB16.
-- Satellite drift retrievals: OSISAF 455 daily drift (75 km) and OSISAF S2S
-  swath-to-swath drift (62.5 km); locations under [Data](#data).
+- Satellite drift retrievals, kept as three separate streams: OSI455_merged
+  (daily, multi-sensor, 75 km), OSI455_single (daily, AMSR2, 75 km, true
+  per-pixel times) and OSISAF S2S swath-to-swath drift (62.5 km); locations
+  under [Data](#data).
 
 **Lagrangian simulation**
 
@@ -53,16 +56,20 @@ Synthetic ice parcels are seeded and advected through each velocity field using
 **Diagnostics**
 
 Each diagnostic is computed for every hierarchy member and satellite product,
-compared at a stated common effective scale, and carries the satellite
-retrieval uncertainty through so that only significant differences are
-interpreted.
+compared at each rung of a scale ladder (each product's native grid, then common
+boxes of 150–300 km), and carries the satellite retrieval uncertainty through so
+that only significant differences are interpreted. The design is in
+[`PipelineDesign_ModelSatellite.md`](PipelineDesign_ModelSatellite.md).
 
 *Eulerian (gridded drift fields)*
 
 - Drift speed and direction, and ice concentration (state consistency)
 - Divergence, shear and total deformation (tests the rheology)
-- Vorticity, and the ratio of vorticity to total deformation
+- Vorticity, the ratio of vorticity to total deformation, and the Okubo–Weiss
+  parameter
 - Change in deformation and vorticity with averaging scale
+- A free-drift (wind-only) baseline through the same pipeline, to separate
+  forcing skill from ice-dynamics skill (under consideration)
 - Eq. 1 partition: advection term, divergence term and residual Θ, with ridging
   grouped with the non-advective terms
 
@@ -96,8 +103,8 @@ resolved or is lost across the hierarchy.
 
 ```
 .
-├── preprocessing/    (empty; planned) reading, regridding and preparing NEMO and
-│                     satellite velocity fields ahead of Lagrangian simulation.
+├── preprocessing/    (empty; planned) builds of observation, model and free-drift
+│                     intermediates for the comparison pipeline (design note §9).
 ├── scripts/          NEMO configuration utilities and shared analysis code:
 │   ├── audit_domain_cfg.py   Read-only audit of domain_cfg files for inclusion
 │   │                         in the SEAICE_DYN_003 resolution hierarchy.
@@ -114,7 +121,8 @@ resolved or is lost across the hierarchy.
 │   └── kinematics.py         Shared C-grid code: domain_cfg loading, strain
 │                             rates, vorticity (ζ² averaged F→T), |ζ|/total
 │                             deformation, halo handling, ice/deformation thresholds.
-├── plots/            Plotting scripts and the figures they write (.png):
+├── plots/            Plotting scripts, the figures they write (.png), and
+│                     self-contained interactive explainers (.html):
 │   ├── plot_beta_vortdef_hierarchy.py    8-panel map (ORCA2–ORCA025) of β and
 │   │                                     |ζ|/total deformation at one 3 h record.
 │   ├── plot_beta_rotation_timeseries.py  Season time series of % ice converged
@@ -126,8 +134,22 @@ resolved or is lost across the hierarchy.
 │   │                                     differences from 2000 with β contours.
 │   ├── plot_orca025_nevp_deformation_maps.py  Total-deformation counterpart of
 │   │                                     the vorticity maps, same scales.
-│   └── vp_loops_vs_evp_nudging.html      Interactive explainer: VP nested loops vs
-│                                         EVP subcycles nudging towards balance.
+│   ├── vp_loops_vs_evp_nudging.html      Interactive explainer: VP nested loops vs
+│   │                                     EVP subcycles nudging towards balance.
+│   ├── explainer_scale_lenses.html       Interactive explainer: a synthetic vortex
+│   │                                     seen by each dataset (grid spacing vs
+│   │                                     blur), box-size and radius sliders,
+│   │                                     tensor vs magnitude aggregation, Okubo–Weiss.
+│   ├── effective_resolution_bars.html    Grid spacing vs effective resolution per
+│   │                                     dataset, with scale-ladder rungs (§5).
+│   ├── signal_noise_vs_scale.html        Vorticity rms vs noise floors against box
+│   │                                     size, usable window (design note §6).
+│   ├── correlation_vs_scale.html         ORCA025–OSI455 vorticity correlation vs
+│   │                                     box size; free-drift baseline pending.
+│   └── osi455_footprint_sampling.html    Interactive: synthetic drift field sampled
+│                                         at grid spacing Δ with an overlapping
+│                                         footprint F (OSI455 75 / 137.5 km); speed,
+│                                         ζ and deformation, underlying vs retrieved.
 └── misc/             Exploratory scripts (compute_monthly_mean.py: OSISAF 455
                       monthly means; dataset_exploring.py).
 ```
@@ -236,8 +258,11 @@ below are unresolved choices that shape the analysis.
 
 **Observational data**
 
-- **Swath coverage:** OSISAF S2S, the primary comparison product (WP2.2), is held
-  only for 13–31 Jul 2019; decide whether to acquire more (B2).
+- **Swath coverage:** OSISAF S2S is held only for 13–31 Jul 2019; decide whether
+  to acquire more (B2).
+- **Season coverage:** OSI455_merged March and October 2019 are almost entirely
+  wind-blended, so merged is usable April–September only; OSI455_single covers
+  April–October.
 - **Concentration product:** none held; needed for the observed Eq. 1 partition
   and the state comparison (B4).
 - **Buoys:** AWI 2019 buoys are held; check their coverage against the model
@@ -247,13 +272,21 @@ below are unresolved choices that shape the analysis.
 
 **Diagnostics**
 
-- **Time matching:** model trajectories (3-hourly) must be subsampled to the
-  satellite timestep before comparing time-sensitive metrics such as the
-  meandering index (C3, G5).
-- **Convergence masking:** flag or mask cells where `beta_evp` exceeds `nn_nevp`
-  before attributing a vorticity or deformation misfit; the ORCA025
-  100/500/2000 test covers what masking cannot, chiefly rotation-dominated ice
-  (F4, F6).
+- **Time matching:** open decision (design note D2; C3): averaging the 3-hourly
+  model over each satellite window, or following ice parcels through it. Windows
+  range from ~2 h (S2S) to 24 h, and only OSI455_single and S2S carry true
+  observation times. Time-sensitive metrics such as the meandering index also
+  need model trajectories subsampled to the satellite timestep (G5).
+- **Spatial comparability:** open choices are listed in design note §11:
+  smoothing the model like the OSI455 tracking window, the box coverage
+  threshold, the 450/600 km rungs, the error correlation length, and a
+  per-product re-estimate of satellite effective resolution (C7).
+- **Free-drift baseline:** whether to adopt it, and whether GLORYS surface
+  currents are held for its optional variant (C8, B6).
+- **Convergence:** cells where `beta_evp` exceeds `nn_nevp` are carried as a
+  coverage fraction and used to stratify misfits, not to mask them (design note
+  D5; ~0.3% of ORCA025 ice area in July); the ORCA025 100/500/2000 test covers
+  rotation-dominated ice (F4, F6).
 
 ## Environment
 

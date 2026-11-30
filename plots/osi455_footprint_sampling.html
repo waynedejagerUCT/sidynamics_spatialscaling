@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSI455 footprint sampling</title>
+<style>
+  :root { --ink: #1f1e1c; --ink2: #5f5e58; --line: #d9d8d2; --bg: #fcfcfb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  .row { display: flex; gap: 24px; align-items: flex-start; }
+  .plot { flex: 1 1 720px; min-width: 0; max-width: 760px; }
+  .side { flex: 1 1 460px; min-width: 320px; max-width: 520px; padding-top: 4px; }
+  @media (max-width: 900px) { .row { flex-direction: column; } .side { width: 100%; } }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+  .ctrl { display: grid; grid-template-columns: 170px 1fr 70px; align-items: center; gap: 10px; margin: 6px 0; color: var(--ink2); }
+  .ctrl output { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; }
+  .cbar { margin: 0 0 6px; }
+  .cbar .lab { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+  .cbar .ttl { font-size: 12px; color: var(--ink2); text-align: center; margin-bottom: 3px; }
+  canvas#cb { width: 100%; height: 14px; display: block; border: 0.5px solid var(--line); }
+  canvas#cv { width: 100%; aspect-ratio: 1 / 1; display: block; border: 0.5px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 5px 8px; border-bottom: 0.5px solid var(--line); text-align: right; }
+  th { font-weight: 600; }
+  th:first-child, td:first-child { text-align: left; }
+  td:first-child { color: var(--ink2); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>OSI455 sampling: grid spacing vs tracking footprint</h1>
+
+<div class="row"><div class="plot"><div class="cbar">
+  <div class="ttl">Vorticity ζ of the underlying field (day⁻¹): red = positive spin (anticlockwise; anticyclonic in the Southern Hemisphere), blue = negative spin (clockwise; cyclonic in the Southern Hemisphere)</div>
+  <canvas id="cb" height="14"></canvas>
+  <div class="lab" id="cbl"></div>
+</div>
+
+<canvas id="cv"></canvas></div><div class="side"><div class="ctrl"><label for="sd">Grid spacing Δ (vector nodes)</label><input type="range" id="sd" min="12.5" max="137.5" step="12.5" value="75"><output id="od"></output></div>
+<div class="ctrl"><label for="sf">Sample footprint diameter F</label><input type="range" id="sf" min="12.5" max="262.5" step="2.5" value="137.5"><output id="of"></output></div>
+
+
+
+<table>
+  <tr><th>Metric (averaged over the domain)</th><th>Underlying field<br>(10 km resolution)</th><th id="hr">Retrieved vectors</th></tr>
+  <tr><td>Mean drift speed (km day⁻¹)</td><td id="t_sp"></td><td id="r_sp"></td></tr>
+  <tr><td>Mean vorticity ζ (day⁻¹)</td><td id="t_zm"></td><td id="r_zm"></td></tr>
+  <tr><td>Mean |ζ|, vorticity magnitude (day⁻¹)</td><td id="t_za"></td><td id="r_za"></td></tr>
+  <tr><td>Mean total deformation D (day⁻¹)</td><td id="t_d"></td><td id="r_d"></td></tr>
+  <tr><td>Number of values averaged</td><td id="t_n"></td><td id="r_n"></td></tr>
+</table></div></div>
+</div>
+
+<script>
+// ---------------- synthetic displacement field (km per day), domain 0..W km ----------------
+const W = 1200, H = 10, PAD = 160;                 // domain size, fine resolution, padding for footprints at the edge
+const U0 = [6, 2];                                 // uniform drift
+// Gaussian vortices: x, y, radius R (km), sign (+1 = anticlockwise), peak swirl speed (km/day)
+const VORT = [[300, 380, 90, 1, 12], [820, 300, 60, -1, 10], [600, 760, 140, -1, 14], [950, 860, 40, 1, 9],
+              [250, 920, 55, -1, 8], [520, 470, 30, 1, 7], [1050, 560, 70, 1, 8], [150, 150, 45, 1, 6]];
+// Gaussian divergence / convergence patches: x, y, radius, peak radial speed (km/day, + = diverging)
+const DIVS = [[700, 520, 80, 5], [420, 1060, 60, -4]];
+// Shear zone (lead-like): line y = a x + b, half-width w (km), velocity jump ±s along the line
+const SHEAR = { a: 0.35, b: 150, w: 25, s: 6 };
+
+function vel(x, y) {
+  let u = U0[0], v = U0[1];
+  for (const [x0, y0, R, sg, vm] of VORT) {
+    const dx = x - x0, dy = y - y0, e = Math.exp(-(dx * dx + dy * dy) / (2 * R * R));
+    const A = -sg * vm * R * Math.exp(0.5);          // psi = A exp(-r^2/2R^2); zeta(0) = -2A/R^2 has the sign sg
+    u += A * dy / (R * R) * e; v += -A * dx / (R * R) * e;
+  }
+  for (const [x0, y0, R, vm] of DIVS) {
+    const dx = x - x0, dy = y - y0, e = Math.exp(-(dx * dx + dy * dy) / (2 * R * R));
+    const B = vm * R * Math.exp(0.5);                // u = grad phi, phi = -B exp(-r^2/2R^2)
+    u += B * dx / (R * R) * e; v += B * dy / (R * R) * e;
+  }
+  const n = Math.hypot(1, SHEAR.a), tx = 1 / n, ty = SHEAR.a / n;
+  const dist = (y - SHEAR.a * x - SHEAR.b) / n, f = SHEAR.s * Math.tanh(dist / SHEAR.w);
+  u += f * tx; v += f * ty;
+  return [u, v];
+}
+
+// fine grid over the padded domain (cell centres)
+const NF = Math.round((W + 2 * PAD) / H);
+const X = i => -PAD + (i + 0.5) * H;
+const FU = new Float64Array(NF * NF), FV = new Float64Array(NF * NF);
+for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) { const [u, v] = vel(X(i), X(j)); FU[j * NF + i] = u; FV[j * NF + i] = v; }
+
+// underlying-field gradients (centred differences) inside the domain
+const i0 = Math.round(PAD / H), nD = Math.round(W / H);
+const ZF = new Float64Array(nD * nD);
+let tSp = 0, tZm = 0, tZa = 0, tD = 0, zmax = 0;
+for (let j = 0; j < nD; j++) for (let i = 0; i < nD; i++) {
+  const I = i + i0, J = j + i0, k = J * NF + I;
+  const ux = (FU[k + 1] - FU[k - 1]) / (2 * H), uy = (FU[k + NF] - FU[k - NF]) / (2 * H);
+  const vx = (FV[k + 1] - FV[k - 1]) / (2 * H), vy = (FV[k + NF] - FV[k - NF]) / (2 * H);
+  const z = vx - uy, D = Math.hypot(ux - vy, uy + vx);
+  ZF[j * nD + i] = z; zmax = Math.max(zmax, Math.abs(z));
+  tSp += Math.hypot(FU[k], FV[k]); tZm += z; tZa += Math.abs(z); tD += D;
+}
+const nT = nD * nD; tSp /= nT; tZm /= nT; tZa /= nT; tD /= nT;
+const ZS = Math.ceil(zmax * 10) / 10;                 // symmetric colour limit (day^-1)
+
+// ---------------- colours: diverging blue - neutral - red ----------------
+const BLUE = [37, 106, 191], MID = [240, 239, 236], RED = [185, 53, 53];
+function zcol(z) {
+  const t = Math.max(-1, Math.min(1, z / ZS)), a = Math.abs(t), c = t < 0 ? BLUE : RED;
+  return [0, 1, 2].map(q => Math.round(MID[q] + (c[q] - MID[q]) * a));
+}
+
+// ---------------- canvases ----------------
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const SIZE = 720, MARGIN = 34;                        // drawing units; plot square inside the margins
+const S = (SIZE - 2 * MARGIN) / W;                     // drawing units per km
+function setup() { const dpr = window.devicePixelRatio || 1; cv.width = SIZE * dpr; cv.height = SIZE * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+const px = x => MARGIN + x * S, py = y => SIZE - MARGIN - y * S;   // y up
+
+// vorticity raster (drawn once into an offscreen canvas)
+const ras = document.createElement('canvas'); ras.width = nD; ras.height = nD;
+(() => { const rc = ras.getContext('2d'), img = rc.createImageData(nD, nD);
+  for (let j = 0; j < nD; j++) for (let i = 0; i < nD; i++) { const c = zcol(ZF[j * nD + i]), p = ((nD - 1 - j) * nD + i) * 4;
+    img.data[p] = c[0]; img.data[p + 1] = c[1]; img.data[p + 2] = c[2]; img.data[p + 3] = 255; }
+  rc.putImageData(img, 0, 0); })();
+
+// colour bar
+(() => { const cb = document.getElementById('cb'); cb.width = 300; const c = cb.getContext('2d');
+  for (let x = 0; x < 300; x++) { const z = (x / 299 * 2 - 1) * ZS, k = zcol(z); c.fillStyle = `rgb(${k})`; c.fillRect(x, 0, 1, 14); }
+  document.getElementById('cbl').innerHTML = [-ZS, -ZS / 2, 0, ZS / 2, ZS].map(v => `<span>${v === 0 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(2)}</span>`).join(''); })();
+
+function arrow(x, y, u, v, len, width, col) {
+  const L = Math.hypot(u, v); if (L < 1e-9) return;
+  const x1 = px(x), y1 = py(y), x2 = px(x + u * len), y2 = py(y + v * len);
+  const hl = Math.min(9, Math.max(3.5, Math.hypot(x2 - x1, y2 - y1) * 0.35)), a = Math.atan2(y2 - y1, x2 - x1);
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = width; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - hl * 0.6 * Math.cos(a), y2 - hl * 0.6 * Math.sin(a)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - hl * Math.cos(a - 0.45), y2 - hl * Math.sin(a - 0.45));
+  ctx.lineTo(x2 - hl * Math.cos(a + 0.45), y2 - hl * Math.sin(a + 0.45)); ctx.closePath(); ctx.fill();
+}
+
+const ARROW_KM_PER_KMDAY = 2.6;   // arrow length on the map (km) per 1 km/day of displacement; same for both arrow sets
+
+function draw() {
+  const dX = +document.getElementById('sd').value, F = +document.getElementById('sf').value, R = F / 2;
+  document.getElementById('od').textContent = dX + ' km';
+  document.getElementById('of').textContent = F + ' km';
+  setup();
+  ctx.fillStyle = '#fcfcfb'; ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(ras, px(0), py(W), W * S, W * S);
+
+
+  // node positions, centred in the domain
+  const n = Math.floor(W / dX + 1e-9), off = (W - (n - 1) * dX) / 2, pos = k => off + k * dX;
+
+  // footprint offsets on the fine grid
+  const rc = Math.ceil(R / H), offs = [];
+  for (let b = -rc; b <= rc; b++) for (let a = -rc; a <= rc; a++) if (Math.hypot(a * H, b * H) <= R + 1e-9) offs.push([a, b]);
+  if (!offs.length) offs.push([0, 0]);
+
+  // retrieved displacement = mean of the underlying field over the footprint
+  const RU = [], RV = [];
+  for (let j = 0; j < n; j++) { RU.push([]); RV.push([]); for (let i = 0; i < n; i++) {
+    const ci = Math.floor((pos(i) + PAD) / H), cj = Math.floor((pos(j) + PAD) / H); let su = 0, sv = 0;
+    for (const [a, b] of offs) { const k = (cj + b) * NF + (ci + a); su += FU[k]; sv += FV[k]; }
+    RU[j].push(su / offs.length); RV[j].push(sv / offs.length); } }
+
+  // footprints: only the node nearest the centre and its eight neighbours
+  const c0 = Math.floor((n - 1) / 2);
+  ctx.save(); ctx.beginPath(); ctx.rect(px(0), py(W), W * S, W * S); ctx.clip();
+  for (let j = c0 - 1; j <= c0 + 1; j++) for (let i = c0 - 1; i <= c0 + 1; i++) {
+    if (i < 0 || j < 0 || i >= n || j >= n || (i === c0 && j === c0)) continue;
+    ctx.beginPath(); ctx.arc(px(pos(i)), py(pos(j)), R * S, 0, 2 * Math.PI); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(30,30,28,0.7)'; ctx.setLineDash([4, 3]); ctx.stroke(); }
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.arc(px(pos(c0)), py(pos(c0)), R * S, 0, 2 * Math.PI); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#1f1e1c'; ctx.stroke();
+  ctx.restore();
+
+  // grid lines and node indices
+  ctx.strokeStyle = 'rgba(30,30,28,0.25)'; ctx.lineWidth = 0.6;
+  for (let k = 0; k < n; k++) { ctx.beginPath(); ctx.moveTo(px(pos(k)), py(0)); ctx.lineTo(px(pos(k)), py(W)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px(0), py(pos(k))); ctx.lineTo(px(W), py(pos(k))); ctx.stroke(); }
+  const step = Math.max(1, Math.ceil(n / 16));
+  ctx.fillStyle = '#5f5e58'; ctx.font = '11px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  for (let k = 0; k < n; k += step) ctx.fillText('i=' + k, px(pos(k)), MARGIN - 6);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let k = 0; k < n; k += step) ctx.fillText('j=' + k, MARGIN - 4, py(pos(k)));
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('0', px(0) + 2, py(0) + 4); ctx.textAlign = 'right'; ctx.fillText(W + ' km', px(W), py(0) + 4);
+  ctx.strokeStyle = '#1f1e1c'; ctx.lineWidth = 1; ctx.strokeRect(px(0), py(W), W * S, W * S);
+
+  // retrieved vectors and nodes
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    arrow(pos(i), pos(j), RU[j][i], RV[j][i], ARROW_KM_PER_KMDAY, 2.4, '#ffffff');
+    arrow(pos(i), pos(j), RU[j][i], RV[j][i], ARROW_KM_PER_KMDAY, 1.4, '#111110');
+    ctx.beginPath(); ctx.arc(px(pos(i)), py(pos(j)), 2.4, 0, 2 * Math.PI); ctx.fillStyle = '#111110'; ctx.fill(); }
+
+  // retrieved metrics: drift speed at nodes; gradients on each grid cell from its four corner nodes (Green's theorem, trapezoidal edges)
+  let sp = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) sp += Math.hypot(RU[j][i], RV[j][i]);
+  let zm = 0, za = 0, dd = 0, nc = 0;
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+    const ux = ((RU[j][i + 1] - RU[j][i]) + (RU[j + 1][i + 1] - RU[j + 1][i])) / (2 * dX);
+    const vx = ((RV[j][i + 1] - RV[j][i]) + (RV[j + 1][i + 1] - RV[j + 1][i])) / (2 * dX);
+    const uy = ((RU[j + 1][i] - RU[j][i]) + (RU[j + 1][i + 1] - RU[j][i + 1])) / (2 * dX);
+    const vy = ((RV[j + 1][i] - RV[j][i]) + (RV[j + 1][i + 1] - RV[j][i + 1])) / (2 * dX);
+    const z = vx - uy; zm += z; za += Math.abs(z); dd += Math.hypot(ux - vy, uy + vx); nc++; }
+  const f3 = v => v.toFixed(3), f2 = v => v.toFixed(2);
+  document.getElementById('hr').innerHTML = `Retrieved vectors<br>(Δ = ${dX} km, F = ${F} km)`;
+  document.getElementById('r_sp').textContent = f2(sp / (n * n));
+  document.getElementById('r_zm').textContent = nc ? f3(zm / nc) : '—';
+  document.getElementById('r_za').textContent = nc ? f3(za / nc) : '—';
+  document.getElementById('r_d').textContent = nc ? f3(dd / nc) : '—';
+  document.getElementById('r_n').textContent = `${n * n} nodes (speed); ${nc} cells (ζ, D)`;
+}
+document.getElementById('t_sp').textContent = tSp.toFixed(2);
+document.getElementById('t_zm').textContent = tZm.toFixed(3);
+document.getElementById('t_za').textContent = tZa.toFixed(3);
+document.getElementById('t_d').textContent = tD.toFixed(3);
+document.getElementById('t_n').textContent = `${nT} points`;
+document.getElementById('sd').addEventListener('input', draw);
+document.getElementById('sf').addEventListener('input', draw);
+draw();
+</script>
+</body>
+</html>

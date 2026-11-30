@@ -2,7 +2,7 @@
 
 Living document: what is done and what is left. Scientific goals: [ProjectOutline.md](ProjectOutline.md). How the data were generated (configuration, set-up, compute environment, scientific choices): [TechnicalScientificReference_SEAICE_DYN_003_v5.md](TechnicalScientificReference_SEAICE_DYN_003_v5.md) ("tech ref").
 
-**Last updated:** 2026-11-16 · All simulation and analysis use the 2019 season (18 Mar – 31 Oct); no 2022 runs planned.
+**Last updated:** 2026-11-18 · All simulation and analysis use the 2019 season (18 Mar – 31 Oct); no 2022 runs planned.
 
 **Status key:** ✅ done · 🟡 in progress · ⬜ not started, unblocked · ⛔ blocked (a task in *Blocked by* is not done)
 
@@ -13,19 +13,19 @@ Living document: what is done and what is left. Scientific goals: [ProjectOutlin
 | # | Section | WP | Status | Open / unblocked | Blocked by |
 |---|---|---|---|---|---|
 | A | Model runs | 2.1 | 🟡 | 5 / 3 | — |
-| B | Observational data holdings | 2.2 inputs | 🟡 | 4 / 4 | — |
-| C | Shared foundations | 2.2 | 🟡 | 6 / 2 | — |
+| B | Observational data holdings | 2.2 inputs | 🟡 | 5 / 5 | — |
+| C | Shared foundations | 2.2 | 🟡 | 7 / 2 | — |
 | D | Velocity-gradient diagnostics | 2.2 | 🟡 | 6 / 3 | C |
 | E | Scaling with averaging scale | 2.2 | ⛔ | 2 / 0 | D4 |
 | F | Vorticity attribution | 2.2 | 🟡 | 6 / 1 | D4 |
 | G | Lagrangian analysis | 2.2 | ⛔ | 6 / 0 | C1, C2, C6 |
-| H | Storm composites and case studies | 2.4 | ⬜ | 3 / 1 | D4, D5 |
+| H | Storm composites and case studies | 2.4 | ⬜ | 3 / 1 | D4 |
 | I | Eq. 1 partition | 2.3 | ⬜ | 3 / 1 | C4, B4 |
 | J | Synthesis | 2.2–2.4 | ⛔ | 2 / 0 | D–I |
 | K | Deployment design | 3.1–3.2 | ⛔ | 3 / 0 | A20, D, G6 |
 
 **Next up** (proposed order)
-1. C2–C5, C7: comparison pipeline (design note revised to the spatial outline 2026-11-16, under review; temporal matching, C3, is the next discussion; unblocks D3, G2).
+1. C2–C5, C7, C8: comparison pipeline (design note revised to the spatial outline 2026-11-16, under review; temporal matching, C3, is the next discussion; unblocks D3, G2). Prototype code behind the design-note numbers is in a session scratchpad only: move it into the repository modules first.
 2. D2 and D6: operator tests into the repository; native `icediv`/`iceshe`.
 3. F6: ORCA025 solver-test comparison binned by β (needs v1 and the 2000 run from the HDD).
 4. B2 and B4 decisions: swath extension; concentration product.
@@ -95,6 +95,7 @@ All v1 and v2 output MD5-verified and on the external HDD; run statistics and ve
 | B3 | Per-retrieval uncertainty: RO1 products pending; interim: OSISAF native uncertainty | ⬜ | — |
 | B4 | Sea-ice concentration product for Eq. 1 and state comparison: none held yet | ⬜ | — |
 | B5 | Drifting-buoy reference (AWI 2019 in `~/Data/insitu/AWIbuoys`; ISVP): check coverage against the model period | ⬜ | — |
+| B6 | GLORYS surface currents for the optional free-drift variant (C8): check whether the ocean-forcing files are held | ⬜ | — |
 
 ---
 
@@ -111,6 +112,7 @@ All v1 and v2 output MD5-verified and on the external HDD; run statistics and ve
 | C5 | Correlated-error Monte Carlo through each product's route at every rung (native to coarsest): significance and noise-bias correction of squared quantities | ⛔ | C2, C4, B3 (interim OK) |
 | C6 | v2 ORCA2–ORCA05 copied locally (2026-11-11); all 35 `.nc` files per member match the HPC MD5 lists; read through `DATA_ROOTS["v2"]` | ✅ | — |
 | C7 | Re-estimate satellite effective resolution (the 350–400 km figure is a bound, not the resolution): three-cornered hat ORCA025 / OSI455_single / S2S on matched windows; check against the tracking-window floor (design note §5) | ⛔ | C2–C4 |
+| C8 | Free-drift (wind-only) baseline, adoption under consideration: u = α R(θ) U₁₀, wind direction from `utau_oce`/`vtau_oce` and speed from `wspd` in each member's `_sbcwind`; α, θ fitted against OSI455 nominal vectors in a non-July month or from the literature (α ≈ 2%, θ ≈ 20–30°); optional GLORYS current (B6); processed as a member on the ORCA025 grid (design note §8) | ⛔ | C2 |
 
 ---
 
@@ -163,7 +165,7 @@ All v1 and v2 output MD5-verified and on the external HDD; run statistics and ve
 | ID | Task | Status | Blocked by |
 |---|---|---|---|
 | G1 | Parcels/OpenDrift setup with native C-grid velocities; seeding strategy | ⛔ | C1, C6 |
-| G2 | Observed trajectories from OSISAF fields (and buoys, B5) | ⛔ | C2 |
+| G2 | Observed trajectories from chained OSI455 daily vectors (nominal flags; and buoys, B5) | ⛔ | C2 |
 | G3 | Pathways, cumulative distance, retention zones | ⛔ | G1, G2 |
 | G4 | Single-parcel and pair dispersion | ⛔ | G1, G2 |
 | G5 | Meandering index (model subsampled to satellite timestep) | ⛔ | G1, C3 |
@@ -179,7 +181,7 @@ All v1 and v2 output MD5-verified and on the external HDD; run statistics and ve
 |---|---|---|---|
 | H1 | Storm detection/tracking (ERA5 or `_sbcwind` `wspd`) | ⬜ | — |
 | H2 | Storm-relative composites of vorticity and deformation | ⛔ | H1, D4 |
-| H3 | Cyclone case studies (prefer events in the swath window) | ⛔ | H2, D5 |
+| H3 | Cyclone case studies (prefer events in the S2S window, 13–31 Jul 2019, unless B2 extends it) | ⛔ | H2 |
 
 ---
 
@@ -191,7 +193,7 @@ All v1 and v2 output MD5-verified and on the external HDD; run statistics and ve
 |---|---|---|---|
 | I1 | Observed: advective terms from drift, Θ as residual | ⛔ | C4, B4 |
 | I2 | Model: advective and non-advective terms from `afxdyn`, `afxthd` and net ridging/rafting (ORCA025 now; other members after C6) | ⬜ | — |
-| I3 | Compare over matched time windows and effective scale | ⛔ | I1, I2 |
+| I3 | Compare over matched time windows and scale-ladder rungs | ⛔ | I1, I2 |
 
 ---
 
