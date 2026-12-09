@@ -1,8 +1,8 @@
-# Model–satellite comparability pipeline: design note (draft for review)
+# Model–satellite comparability pipeline: design note (approved 2026-12-09)
 
-**Status:** draft, 2026-11-11; revised 2026-11-16 to the spatial-comparability outline (native grids, cell-corner tensor, tensor-aggregated scale ladder; §7, §11); revised 2026-11-30 for temporal matching (D2 decided: Lagrangian kinematics), the S2S_inv product (§2; details TBC from its author) and the restriction of raw S2S to ~6–20 h pairs; revised 2026-12-09: time-threshold masking and the uncertainty treatment decided for OSI455_merged, OSI455_single and raw S2S (D2, D5, §6, §8); multi-day design decided (5-day tracked polygons, daily cohorts, free-running and re-anchored model twins, parcel-loss handling; D5, §8); flag 21 moved into the main set, {20, 30} as the sensitivity run (D5, §6); one operator for single-day and multi-day work, the 0.40–0.60 inset polygon on the bilinear interpolant of the node vectors (D4, §8). For review before any pipeline code is written. The S2S_inv time-threshold rule (D5) remains open. All numbers below come from
-prototype runs on v2 data (July 2019 unless stated). Product-generation facts come from the OSI-455 ATBD/PUM and Lavergne et al. (2021) (L21); see `source material/DIGEST.md`. Prototype code is in the session scratchpad, not in
-the repository; it moves into the modules in §9 once the design is approved.
+**Status:** **approved 2026-12-09** (decisions at approval in §11); draft 2026-11-11; revised 2026-11-16 to the spatial-comparability outline (native grids, cell-corner tensor, tensor-aggregated scale ladder; §7, §11); revised 2026-11-30 for temporal matching (D2 decided: Lagrangian kinematics), the S2S_inv product (§2; details TBC from its author) and the restriction of raw S2S to ~6–20 h pairs; revised 2026-12-09: time-threshold masking and the uncertainty treatment decided for OSI455_merged, OSI455_single and raw S2S (D2, D5, §6, §8); multi-day design decided (5-day tracked polygons, daily cohorts, free-running and re-anchored model twins, parcel-loss handling; D5, §8); flag 21 moved into the main set, {20, 30} as the sensitivity run (D5, §6); one operator for single-day and multi-day work, the 0.40–0.60 inset polygon on the bilinear interpolant of the node vectors (D4, §8). Pipeline code is built one step at a time in the order in §11, each step started on the user's instruction. Open: S2S_inv details and its time-threshold rule (requested from its author, awaiting a reply; §2, D5); analysis of OSI455_merged, OSI455_single and raw S2S 6–20 h goes ahead meanwhile. All numbers below come from
+prototype runs on v2 data (July 2019 unless stated). Product-generation facts come from the OSI-455 ATBD/PUM and Lavergne et al. (2021) (L21); see `source material/DIGEST.md`. Prototype and data-check code is kept for reference in
+`scripts/checks/` (not pipeline code; see its README); the pipeline itself is written fresh into the modules in §9.
 
 ## 1. Constraints carried into every choice
 
@@ -20,7 +20,7 @@ the repository; it moves into the modules in §9 once the design is approved.
 - **S2S_inv (primary S2S stream, awaited):** the S2S author (T. Lavergne) is inverting the individual swath-to-swath vectors into regular 24 h bins, with each pair weighted by its time overlap with the bin. It replaces raw S2S in the main analysis and is used over the longest period supplied.
 - **Raw S2S (secondary stream, held 13–31 Jul 2019):** restricted to pairs of **~6–20 h**. These resolve sub-daily motion, which is the main benefit of S2S. Pairs shorter than ~6 h are disregarded: below ~3 h the window falls inside one or two 3 h model records, so the model cannot represent it, and short pairs are the noisiest. Raw pairs longer than ~20 h are not analysed; their information enters through S2S_inv.
 
-**S2S_inv: to be confirmed (TBC) with the author.** Planning assumptions are marked; none is confirmed.
+**S2S_inv: to be confirmed (TBC) with the author; request sent 2026-12-09, awaiting a reply.** Planning assumptions are marked; none is confirmed. Analysis of OSI455_merged, OSI455_single and raw S2S 6–20 h goes ahead meanwhile.
 1. Bin convention: 00–00 or 12–12 UTC. 12–12 is preferred, because it matches the OSI455_merged nominal window and is close to OSI455_single.
 2. Grid: spacing, projection and node positions. **Assumed: the same 75 km EASE2 grid as OSI455 (unconfirmed).**
 3. Position convention: whether each vector's position is the bin start, the bin midpoint, or derived from the pair positions.
@@ -152,7 +152,7 @@ Divergence noise is the same. The white case matches the analytic √2 σ_u /(n 
   - OSI455_single and S2S_inv share sensor and retrieval method, so their errors may be correlated. That matters for the three-cornered hat (§5, C7), not for the model comparison.
 - **Per duration class:** the noise floor scales with 1/T, so it is computed separately for each window class: ~24 h (OSI455_merged, OSI455_single, S2S_inv) and ~6–20 h (raw S2S).
 
-**Recommendation:** propagate a correlated-error Monte Carlo with σ from the product and L_c bracketed at 75 and 150 km (L_c is an open decision, §11). Report significance under the more conservative case. When RO1 covariances arrive (B3), they replace the bracket.
+**Recommendation:** propagate a correlated-error Monte Carlo with σ from the product and L_c bracketed at 75 and 150 km (decided 2026-12-09: the bracket stays until the RO1 covariances arrive, B3; §11). Report significance under the more conservative case. When RO1 covariances arrive (B3), they replace the bracket.
 
 **Per rung and per product route.** The Monte Carlo runs through each product's own route: native-cell tensor (inset polygon, D4), then tensor aggregation. It gives a noise floor at every rung, including the native 62.5 km (raw S2S) and 75 km (OSI455; S2S_inv if its grid is confirmed) rungs. Noise is applied to the observed end positions, and to the start positions too where the product's start points are themselves retrieved (raw S2S swath geolocation). The L = 75 rows above approximate the OSI455 native rung, where noise is largest (~11–50% of cells above 2σ).
 
@@ -173,7 +173,7 @@ The floor serves two purposes:
 **Model at the product's nodes, as parcels.** Each ORCA member is sampled at each product's native nodes, separately for each product. The model therefore exists once per product grid, not on one shared base grid.
 - Sampling means seeding a model parcel at each observed start position and start time and advecting it to the end time (D2). The model velocity is interpolated to the parcel position on the native C-grid (Parcels `cgrid_velocity`, D2), not averaged to T first; displacements are rotated into the polar frame afterwards (D3). A parcel that enters a cell with a land face (`umask` or `vmask` = 0) at any step is masked (D5), so no result depends on interpolation next to the coast.
 - **Aliasing caveat:** point-sampling ORCA025 or ORCA05 at 62.5–75 km folds the model's sub-node variance into the native rung. The observations, by contrast, are smoothed by the tracking window. This inflates the model's native-rung variance ratio. ORCA2 (~94 km) is the opposite case: sampling at 62.5 km interpolates it, and it is flagged as resolution-limited.
-- **Optional observation operator (open, §11):** seed many parcels across the CMCC tracking window at each OSI455 node (a 137.5 km disk, or a 62.5 km square for flag 20; ATBD §3.2) and average their displacements. Model and observation then share the retrieval's spatial filter, and the filter follows the ice as the tracked block does. This option directly controls the aliasing above. For raw S2S it cannot be matched, because the image pixel size, and hence window size, is undocumented (L21 §2.3); for S2S_inv it depends on the footprint the author reports (TBC).
+- **Observation operator (decided 2026-12-09: applied on the fine-resolution model rungs, §11):** seed many parcels across the CMCC tracking window at each OSI455 node (a 137.5 km disk, or a 62.5 km square for flag 20; ATBD §3.2) and average their displacements. Model and observation then share the retrieval's spatial filter, and the filter follows the ice as the tracked block does. This option directly controls the aliasing above. For raw S2S it cannot be matched, because the image pixel size, and hence window size, is undocumented (L21 §2.3); for S2S_inv it depends on the footprint the author reports (TBC).
 - **Footprint vs grid spacing** is considered separately for every product and member: a shared grid does not mean a shared footprint (S2S_inv on the OSI455 grid would still have its own footprint).
 
 **The scale ladder.**
@@ -183,12 +183,12 @@ The floor serves two purposes:
 | Native 62.5 km | raw S2S dual cells | raw S2S (6–20 h) | model vs raw S2S, null vs raw S2S |
 | Native 75 km | OSI455 dual cells | OSI455_merged, OSI455_single; S2S_inv if its grid is confirmed as 75 km EASE2 (TBC) | model vs each product, null vs each product; product vs product on identical nodes if S2S_inv shares the grid |
 | 150 / 225 / 300 km | EASE2 boxes of 2 × 2 / 3 × 3 / 4 × 4 OSI455 cells | all | the above, plus product vs product |
-| 450 / 600 km (optional, §11) | 6 × 6 / 8 × 8 | all | as above |
+| 450 / 600 km (run; keep or drop once results are in, §11) | 6 × 6 / 8 × 8 | all | as above |
 
 - The two native rungs are separate scales and are never compared with each other directly.
 - Coarser rungs use the same EASE2 boxes for every product and model, so all datasets meet on identical cells.
 - **Aggregate the tensor, never magnitudes** (D4). Box values are area-weighted means of the native-cell tensors, using the **midpoint-geometry areas** of the moving cells (D4). A cell belongs to a box by its start position (ice moves ~10 km/day against boxes of ≥ 150 km). For OSI455, the cells tile the boxes exactly. Raw S2S cells (and S2S_inv cells, if its grid differs from EASE2) do not tile EASE2 boxes, so they enter with fractional-overlap weights: start-time overlap fraction × midpoint area.
-- **Coverage:** a box is kept if the valid native-cell area reaches a threshold (open, §11; the earlier default of 75% is the starting value). For product vs product, the threshold applies to the joint mask (D5).
+- **Coverage:** a box is kept if the valid native-cell area reaches **50%** (decided 2026-12-09 for now, to be revisited once results are in; §11). For product vs product, the threshold applies to the joint mask (D5).
 - **Resolution-limited flag:** every member is run at every rung. Results below a member's effective resolution are flagged, not dropped: ORCA1 below 150 km, ORCA2 below 300 km (§5).
 - Since the hierarchy comparison below the observational noise floor is model against model, it needs no observations.
 
@@ -329,7 +329,7 @@ Expected effects of non-random loss on vorticity: the rotation-dominated share (
 ## 8. Other components
 
 - **Uncertainty (C5):** Monte Carlo of 200 draws per window with the correlated error model (§6), run through the native-cell tensor (inset polygon, D4) and the tensor aggregation, per product route, rung and duration class. Stored per cell as σ for each tensor component and derived quantity (ζ, δ, D, W), plus the noise variance used for bias correction. A cell is significant where |X_obs − X_model| > 2σ_X. σ_u = σ_d / T uses each vector's own T. Per-product σ handling for OSI455 is in §6. The ±3 h window shift (merged) is a sensitivity test and corner-window skew (single) a mask flag; neither is a σ term.
-- **Free-drift null (adoption under consideration; ROADMAP C8):** u = α R(θ) U₁₀, advected as parcels like any member.
+- **Free-drift null (adopted 2026-12-09; ROADMAP C8):** uses Marc de Vos's sea ice model. Details are to be specified when diagnosis of results starts; the sub-bullets below are the earlier placeholder outline (u = α R(θ) U₁₀, advected as parcels like any member), kept until then.
   - Wind direction comes from `utau_oce`/`vtau_oce` (i/j, absolute wind direction) and speed from `wspd` in each member's `_sbcwind`. That is ERA5 on the model grid, so no new data are needed.
   - α and θ are fitted by complex regression against OSI455 nominal vectors in a training month (not July) or taken from the literature (α ≈ 2%, θ ≈ 20–30° to the left in the Southern Hemisphere).
   - The null runs through the same pipeline, at native ORCA025 resolution.
@@ -363,7 +363,7 @@ Expected effects of non-random loss on vorticity: the rotation-dominated share (
     - Confirmed δ ≈ 0 (verification 10, 2026-12-09): single-sensor t0/t1 are mean sensing-time maps of daily images (DIGEST), and file n's t1 and file n+1's t0 are the same map; the residual δ at off-grid vertices is under 0.5 h for 99% of vertices. Per-node times are kept and δ is recorded as a diagnostic.
     - Rule: if δ ≈ 0 off-seam, keep per-node times and record δ as a diagnostic only. If not, the free-running chain uses velocity-scaled contiguous links, x_k(n+1) = x_k(n) + v*_n · (t0*_{n+1} − t0*_n). Re-anchored twins and per-link tensors always use the measured windows.
     - δ only contaminates the free-running position-error metric; re-anchored twins are unaffected.
-  - **Alternatives (sensitivities, §11):** (2) an accumulated 5-day tensor from total displacements over each vertex's own total T (corner skew diluted to about 3%); (3) daily matched windows binned by midpoint time; (4) model-assisted time synchronisation, sensitivity only.
+  - **Alternatives (sensitivities, deferred 2026-12-09; §11):** (2) an accumulated 5-day tensor from total displacements over each vertex's own total T (corner skew diluted to about 3%); (3) daily matched windows binned by midpoint time; (4) model-assisted time synchronisation, sensitivity only.
   - **Snapshot approach, model-only.** Seeding all start and end positions and computing tensors every 12 h (00:00/12:00) from all parcels present is rejected for the comparison: no observed tensor exists at those times; mixed cohorts give a variable mesh and scale, and parcel density correlates with divergence; consecutive snapshots are correlated; seeding at end positions duplicates parcels. A fixed-scale-cluster version is acceptable for model-only analysis.
 - **Intermediates:** under `~/Data/intermediate/SEAICE_DYN_003/comparison/`.
   - Level 1: per product and window, observation vectors in the polar frame, start and end positions and times, mean velocity, σ, flags, mask and duration class.
@@ -389,8 +389,8 @@ Expected effects of non-random loss on vorticity: the rotation-dominated share (
 
 ## 10. One-month test case (after approval)
 
-ORCA025 against OSI455_merged, OSI455_single, S2S_inv (once received; raw S2S 6–20 h meanwhile) and raw S2S 6–20 h, July 2019 (the S2S window, 13–31 Jul), with:
-- the native rungs plus 150, 225 and 300 km;
+ORCA025 against OSI455_merged, OSI455_single and raw S2S 6–20 h (S2S_inv added once received), July 2019 (the S2S window, 13–31 Jul), with:
+- the native rungs plus 150, 225, 300, 450 and 600 km;
 - Lagrangian matching as decided in D2, plus the ±3 h window-shift sensitivity for OSI455_merged, the {20, 30} flag sensitivity run for both OSI455 streams (D5) and the Eulerian diagnostic;
 - the §7 shared masks and the correlated-noise Monte Carlo;
 - the free-drift null.
@@ -402,7 +402,7 @@ Outputs:
 - PDFs of ζ, D and W;
 - the rotation-dominated fraction and the β-flag share.
 
-## 11. Verification and open decisions
+## 11. Verification, decisions and build order
 
 **Verification that may be needed before analysis** (extends §4):
 1. **Synthetic fields on the sphere:** the cell-corner operator on OSI455, raw S2S and S2S_inv (once its grid is known) dual cells reproduces the analytic tensor (rotation, divergence, shear, tension, Gaussian vortex). Route O at L = 75 km (§4) already covers most of this for OSI455.
@@ -441,13 +441,23 @@ In single-sensor cells with a flag-21 corner, raw ζ rms is 1.38 against 0.74 ×
     - Second-link tensor on 20 299 polygons surviving under every option (10⁻⁶ s⁻¹, rms ζ / δ / shear): first-window native cells 0.789 / 0.615 / 0.994; second link, corners 0.710 / 0.513 / 0.872; inset 0.25–0.75 0.770 / 0.591 / 0.967; inset 0.40–0.60 0.777 / 0.601 / 0.978. Corner polygons add a ~75 km filter once off-grid; the inset keeps the native-cell statistics.
     - Allowing three-node (triangle) interpolation where one node is invalid saves a further 1–5 points of loss but makes the operator depend on coverage; not adopted.
 
-**Open decisions:**
-- Time-threshold rule for S2S_inv (D5), once its bins are known. Decided on 2026-12-09 for OSI455 (single: 18–30 h window-length mask plus a 3 h seam flag; merged exact 24 h) and raw S2S 6–20 h (no skew rule needed) (D2, D5).
-- Chain loss: with flag 21 in the main set and 0.40–0.60 inset polygons, 6.3% of single-sensor polygons are lost per daily link (77% survive four links; verification 10–12), concentrated at the coast and ice edge (flags 3, 10–13). The remaining edge-zone bias is quantified by the loss-bias check (D5); whether it needs more than reporting is open.
-- Multi-day alternatives 2–4 (§8) as sensitivities: which to run, and when.
-- S2S_inv details, TBC with its author (§2): bin convention, grid, position convention, footprint, uncertainty, geolocation-bias handling, period.
-- Whether to apply the OSI455 tracking-window average to the model (D1).
-- The coverage threshold for aggregated boxes (D1); starting value 75%.
-- Whether to include the 450 and 600 km rungs.
-- The error correlation length L_c (§6); currently bracketed at 75 and 150 km.
-- Adoption of the free-drift null (§8; ROADMAP C8).
+**Decisions at approval (2026-12-09):**
+- **Coverage threshold (D1):** 50% for now, a decision to revisit once results are in.
+- **450 and 600 km rungs (D1):** run them; keep or drop once results are in.
+- **Error correlation length L_c (§6):** keep the 75/150 km bracket until the RO1 covariances arrive (B3).
+- **OSI455 tracking-window average (D1):** applied on the fine-resolution model rungs.
+- **Free-drift null (§8; ROADMAP C8):** adopted, using Marc de Vos's sea ice model; details when diagnosis of results starts.
+- **Multi-day alternatives 2–4 (§8):** deferred.
+- **Chain-loss edge bias (D5):** report the loss-bias check only. With flag 21 in the main set and 0.40–0.60 inset polygons, 6.3% of single-sensor polygons are lost per daily link (77% survive four links; verification 10–12), concentrated at the coast and ice edge (flags 3, 10–13).
+- Decided earlier: time thresholds for OSI455 (single: 18–30 h window-length mask plus a 3 h seam flag; merged exact 24 h) and raw S2S 6–20 h (no skew rule needed) (D2, D5).
+
+**Build order (confirmed 2026-12-09).** One step at a time, each followed by a quick check, each started only on the user's instruction:
+1. C2 readers (`scripts/satdrift.py`);
+2. D4 inset-polygon operator and aggregation, with verifications 1, 6, 7 and 12 as tests;
+3. G1 Parcels set-up (verification 8);
+4. C3/C4 single-day comparison, July 2019;
+5. C5 correlated Monte Carlo;
+6. G2 observed chains, then the model twins.
+
+**Still open:**
+- S2S_inv details, TBC with its author (§2; request sent, awaiting a reply): bin convention, grid, position convention, footprint, uncertainty, geolocation-bias handling, period; and its time-threshold rule (D5) once its bins are known.

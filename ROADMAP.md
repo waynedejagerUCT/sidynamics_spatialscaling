@@ -24,11 +24,15 @@ Living document: what is done and what is left. Scientific goals: [ProjectOutlin
 | J | Synthesis | 2.2–2.4 | ⛔ | 2 / 0 | D–I |
 | K | Deployment design | 3.1–3.2 | ⛔ | 3 / 0 | A20, D, G6 |
 
-**Next up** (proposed order)
-1. C2–C5, C7, C8: comparison pipeline (design note revised 2026-11-16 and 2026-11-30, under review; Lagrangian matching decided, C3; time-threshold masking resolved for OSI455 and raw S2S (C4), S2S_inv open; S2S_inv awaited, B7; unblocks D3, G2). Prototype code behind the design-note numbers is in a session scratchpad only: move it into the repository modules first.
-2. D2 and D6: operator tests into the repository; native `icediv`/`iceshe`.
-3. F6: ORCA025 solver-test comparison binned by β (needs v1 and the 2000 run from the HDD).
-4. B2 and B4 decisions: swath extension; concentration product.
+**Next up** (build order confirmed 2026-12-09; design note approved, §11). One step at a time, each followed by a quick check, each started only on the user's instruction; step 1 starts on that instruction:
+1. C2 readers (`scripts/satdrift.py`).
+2. D4 inset-polygon operator and aggregation, with design-note verifications 1, 6, 7 and 12 as tests (also D2).
+3. G1 Parcels set-up (verification 8).
+4. C3/C4 single-day comparison, July 2019.
+5. C5 correlated Monte Carlo.
+6. G2 observed chains, then the model twins.
+
+Outside the build order: D6 native `icediv`/`iceshe`; F6 ORCA025 solver test (needs v1 and the 2000 run from the external HDD); B2 and B4 decisions. S2S_inv awaited (B7); OSI455_merged, OSI455_single and raw S2S 6–20 h go ahead meanwhile. Prototype and data-check code is kept for reference in `scripts/checks/`.
 
 ---
 
@@ -44,7 +48,7 @@ Living document: what is done and what is left. Scientific goals: [ProjectOutlin
 | ORCA1 | ✅ | ✅ | — (via ORCA2) | ✅ | ✅ HDD | 500 |
 | ORCA05 | ✅ | ✅ (hand-edited, A6) | — (via ORCA2) | ✅ | ✅ HDD | 500 |
 | ORCA025 | ✅ (A16 100 setting) | ✅ | — (via ORCA2) | ✅ | ✅ local + HDD | 500 |
-| ORCA025_NEVP2000 | — | ✅ (hand-copy exception, A16) | — | ✅ | ✅ local + HDD | 2000 |
+| ORCA025_NEVP2000 | — | ✅ (hand-copy exception, A16) | — | ✅ | ✅ HDD | 2000 |
 | GLOB16 | — | ⛔ A10 | ⛔ A19 | ⛔ A20 | ⛔ A5 | open (A10) |
 
 All v1 and v2 output MD5-verified and on the external HDD; run statistics and verification: tech ref §11, §12.
@@ -76,7 +80,7 @@ All v1 and v2 output MD5-verified and on the external HDD; run statistics and ve
 | A13 | Ridging-diagnostics source fix; `nemo.exe` rebuilt | ✅ |
 | A14 | `srun --mem=0` fix for job-step memory; effective step ceiling 300 GB | ✅ |
 | A15 | ORCA025 XIOS memory risk assessed: low; no change needed | ✅ |
-| A16 | ORCA025 solver-test runs, `nn_nevp` 100 / 500 / 2000: done, verified, local and on HDD; 2000 run 20.9 h; first results: rotation-dominated share within ~2 points across settings; ζ and deformation differ from 2000 by ≤ 8% of the field; largest differences outside high-β ice; variant rules: `cn_exp` ≤ 29 characters, pass `--domain` to `verify_production.py`; full comparison: F6; details: tech ref §1, §9.2, §12 | ✅ |
+| A16 | ORCA025 solver-test runs, `nn_nevp` 100 / 500 / 2000: done, verified, on HDD (100 and 2000 not held locally; 500 is v2, local); 2000 run 20.9 h; first results: rotation-dominated share within ~2 points across settings; ζ and deformation differ from 2000 by ≤ 8% of the field; largest differences outside high-β ice; variant rules: `cn_exp` ≤ 29 characters, pass `--domain` to `verify_production.py`; full comparison: F6; details: tech ref §1, §9.2, §12 | ✅ |
 | A17 | Leftovers deleted (local and HPC), closed 2026-11-09: 2000-run output and restarts, backups and empty directories; scratch 228 → 118 GB; run directories kept | ✅ |
 | A18 | GLOB16 trimmed domain and weights rebuilt (2026-11-09): re-trim identical to the original, all three weights files pass the full check, backed up to HDD; ORCA05 weights still lost (rebuild only if ORCA05 is rerun); details: tech ref §5.4, §7.4 | ✅ |
 
@@ -96,7 +100,7 @@ All v1 and v2 output MD5-verified and on the external HDD; run statistics and ve
 | B4 | Sea-ice concentration product for Eq. 1 and state comparison: none held yet | ⬜ | — |
 | B5 | Drifting-buoy reference (AWI 2019 in `~/Data/insitu/AWIbuoys`; ISVP): check coverage against the model period | ⬜ | — |
 | B6 | GLORYS surface currents for the optional free-drift variant (C8): check whether the ocean-forcing files are held | ⬜ | — |
-| B7 | S2S_inv: S2S vectors inverted into 24 h bins by the S2S author (T. Lavergne); primary S2S stream, replacing raw S2S; requested. TBC: bin convention (00–00 or 12–12 UTC), grid (assumed 75 km EASE2, unconfirmed), position convention, footprint, per-vector uncertainty and coverage, geolocation-bias handling, period (likely 15–31 Jul 2019, possibly longer) | 🟡 | — |
+| B7 | S2S_inv: S2S vectors inverted into 24 h bins by the S2S author (T. Lavergne); primary S2S stream, replacing raw S2S; request sent 2026-12-09, awaiting a reply; OSI455 and raw S2S 6–20 h analysis goes ahead meanwhile. TBC: bin convention (00–00 or 12–12 UTC), grid (assumed 75 km EASE2, unconfirmed), position convention, footprint, per-vector uncertainty and coverage, geolocation-bias handling, period (likely 15–31 Jul 2019, possibly longer) | 🟡 | — |
 
 ---
 
@@ -109,11 +113,11 @@ All v1 and v2 output MD5-verified and on the external HDD; run statistics and ve
 | C1 | NEMO reader: grid, masks, record loading and version switch done (`scripts/kinematics.py`); open: shared multi-file time-series reader; U/V positions for G1 | 🟡 | — |
 | C2 | Readers for OSI455_merged, OSI455_single, S2S_inv (format TBC, B7) and raw S2S (6–20 h pairs), one stream each: vectors rebuilt from physical start and end points (never projected `dX`/`dY`); per-pixel windows, uncertainty, flags (`scripts/satdrift.py`) | ⬜ | — |
 | C3 | Lagrangian time matching (decided 2026-11-30, design note D2): model parcel seeded at each observed start position and t0, advected to t1 through the 3 h means (Parcels 3.1.4, RK4, native C-grid); compare mean velocity over the window at midpoint geometry. Windows: merged nominal 12–12 UTC (±3 h shift sensitivity); single per-pixel `t0`/`t1`; S2S_inv its 24 h bin; raw S2S 6–20 h. Duration classes never pooled. Eulerian window mean kept as a diagnostic | ⛔ | C1, C2 |
-| C4 | Spatial comparability (design note D1, D4, D5): parcels at each product's native nodes (optional multi-parcel tracking-window average); coast and open-ocean mask along the whole path; tensor on the 0.40–0.60 inset polygon from bilinear node vectors, midpoint geometry (decided 2026-12-09; equals the corner tensor on day 1); aggregation onto EASE2 boxes (150/225/300 km, optional 450/600 km), parent-cell weights. OSI455 decided (2026-12-09): flags {20, 21, 30}, {20, 30} as sensitivity run, 22–25 excluded; single masks windows outside 18–30 h and seam cells (corner skew > 3 h, ~1% of cells); merged exact 24 h; raw S2S needs no skew rule. Open: S2S_inv | ⛔ | C1, C2, C3 |
+| C4 | Spatial comparability (design note D1, D4, D5): parcels at each product's native nodes (tracking-window average on fine-resolution model rungs); coast and open-ocean mask along the whole path; tensor on the 0.40–0.60 inset polygon from bilinear node vectors, midpoint geometry (decided 2026-12-09; equals the corner tensor on day 1); aggregation onto EASE2 boxes (150/225/300/450/600 km), parent-cell weights, 50% coverage. OSI455 decided (2026-12-09): flags {20, 21, 30}, {20, 30} as sensitivity run, 22–25 excluded; single masks windows outside 18–30 h and seam cells (corner skew > 3 h, ~1% of cells); merged exact 24 h; raw S2S no skew rule. Open: S2S_inv | ⛔ | C1, C2, C3 |
 | C5 | Correlated-error Monte Carlo through each product's route at every rung (native to coarsest) and per duration class (~24 h; raw S2S 6–20 h): significance and noise-bias correction of squared quantities. OSI455 (decided, design note §6): file look-up σ_d (single 2.9 km flag 30; ATBD 2.8, noted), σ_u = σ_d/T per vector; merged σ includes timing, ±3 h shift reported separately; single has no timing term; merged and single each compared against the model, never differenced | ⛔ | C2, C4, B3 (interim OK) |
 | C6 | v2 ORCA2–ORCA05 copied locally (2026-11-11); all 35 `.nc` files per member match the HPC MD5 lists; read through `DATA_ROOTS["v2"]` | ✅ | — |
 | C7 | Re-estimate satellite effective resolution (the 350–400 km figure is a bound, not the resolution): three-cornered hat ORCA025 / OSI455_single / S2S_inv on matched 24 h windows (bin convention TBC, B7); check against the tracking-window floor (design note §5) | ⛔ | C2–C4, B7 |
-| C8 | Free-drift (wind-only) baseline, adoption under consideration: u = α R(θ) U₁₀, wind direction from `utau_oce`/`vtau_oce` and speed from `wspd` in each member's `_sbcwind`; α, θ fitted against OSI455 nominal vectors in a non-July month or from the literature (α ≈ 2%, θ ≈ 20–30°); optional GLORYS current (B6); processed as a member on the ORCA025 grid (design note §8) | ⛔ | C2 |
+| C8 | Free-drift null, adopted 2026-12-09: uses Marc de Vos's sea ice model; details when diagnosis of results starts (design note §8, §11). Earlier placeholder outline (u = α R(θ) U₁₀ from each member's `_sbcwind`, optional GLORYS current, B6) kept until then | ⛔ | C2 |
 
 ---
 

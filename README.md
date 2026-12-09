@@ -8,7 +8,7 @@
 | [`ROADMAP.md`](ROADMAP.md) | Analysis roadmap: per-task status and blockers, and model run progress per member. Update as work completes. |
 | [`ProjectOutline.md`](ProjectOutline.md) | The scientific goals and research objectives (RO2, RO3). Use it to inform analysis and diagnostic choices. |
 | [`TechnicalScientificReference_SEAICE_DYN_003_v5.md`](TechnicalScientificReference_SEAICE_DYN_003_v5.md) | How the `SEAICE_DYN_003` model output was generated: configuration, set-up, compute environment and the reason for each scientific choice. |
-| [`PipelineDesign_ModelSatellite.md`](PipelineDesign_ModelSatellite.md) | Design note for the model–satellite comparability pipeline: product inventory, operator tests, effective resolution, noise floors, decisions (D1–D5), module layout, verification and open decisions (§11). Under review. |
+| [`PipelineDesign_ModelSatellite.md`](PipelineDesign_ModelSatellite.md) | Design note for the model–satellite comparability pipeline: product inventory, operator tests, effective resolution, noise floors, decisions (D1–D5), module layout, verification, decisions at approval and build order (§11). Approved 2026-12-09. |
 | [`source material/`](source%20material/DIGEST.md) | How the satellite drift products were generated: OSI-455 ATBD and PUM, and Lavergne et al. (2021) for S2S. Start with `DIGEST.md`; the PDFs are kept local and are not committed. These take priority over file metadata for product details. |
 
 ## Aim
@@ -76,7 +76,7 @@ that only significant differences are interpreted. The design is in
   parameter
 - Change in deformation and vorticity with averaging scale
 - A free-drift (wind-only) baseline through the same pipeline, to separate
-  forcing skill from ice-dynamics skill (under consideration)
+  forcing skill from ice-dynamics skill (adopted; Marc de Vos's sea ice model)
 - Eq. 1 partition: advection term, divergence term and residual Θ, with ridging
   grouped with the non-advective terms
 
@@ -125,9 +125,13 @@ resolved or is lost across the hierarchy.
 │   │                         from model output, to check nn_nevp convergence.
 │   │                         Also importable: beta_offline, and beta_from to
 │   │                         switch between offline β and NEMO's beta_evp (v2).
-│   └── kinematics.py         Shared C-grid code: domain_cfg loading, strain
-│                             rates, vorticity (ζ² averaged F→T), |ζ|/total
-│                             deformation, halo handling, ice/deformation thresholds.
+│   ├── kinematics.py         Shared C-grid code: domain_cfg loading, strain
+│   │                         rates, vorticity (ζ² averaged F→T), |ζ|/total
+│   │                         deformation, halo handling, ice/deformation thresholds.
+│   └── checks/               Prototypes and data checks from the design phase,
+│                             not pipeline code (see its README): prototypes/
+│                             behind design-note numbers, data_checks/ for
+│                             verifications 9–12, figure_helpers/ for plots.
 ├── plots/            Plotting scripts, the figures they write (.png), and
 │                     self-contained interactive explainers (.html):
 │   ├── plot_beta_vortdef_hierarchy.py    8-panel map (ORCA2–ORCA025) of β and
@@ -300,12 +304,13 @@ below are unresolved choices that shape the analysis.
   masking; OSI455_merged is treated as exact 24 h, bounded by the ±3 h shift
   test; raw S2S 6–20 h needs no skew rule. The S2S_inv rule remains open
   (design note D5, §11; C4).
-- **Spatial comparability:** open choices are listed in design note §11:
-  smoothing the model like the OSI455 tracking window, the box coverage
-  threshold, the 450/600 km rungs, the error correlation length, and a
-  per-product re-estimate of satellite effective resolution (C7).
-- **Free-drift baseline:** whether to adopt it, and whether GLORYS surface
-  currents are held for its optional variant (C8, B6).
+- **Spatial comparability:** decided at approval (design note §11): 50% box
+  coverage for now (to revisit), 450/600 km rungs run and kept or dropped on
+  results, L_c bracket 75/150 km until RO1 covariances (B3), tracking-window
+  average on the fine-resolution model rungs. Still open: the per-product
+  re-estimate of satellite effective resolution (C7).
+- **Free-drift baseline:** adopted, using Marc de Vos's sea ice model; details
+  when diagnosis of results starts (C8).
 - **Convergence:** cells where `beta_evp` exceeds `nn_nevp` are carried as a
   coverage fraction and used to stratify misfits, not to mask them (design note
   D5; ~0.3% of ORCA025 ice area in July); the ORCA025 100/500/2000 test covers
