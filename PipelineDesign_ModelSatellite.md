@@ -206,7 +206,7 @@ The floor serves two purposes:
 | Stream | Window used | Notes |
 |---|---|---|
 | OSI455_merged | treated as an exact 24 h product: 12:00 → 12:00 UTC for every vector (decided 2026-12-09) | The merged product blends sensors that observe at different times (about 8–16 UTC), so its acquisition times are ambiguous by definition; the timing error is folded into σ (§6). This caveat cannot be removed, so it is quantified: model parcels re-run with windows shifted by ±3 h, plus the timing-cost diagnostic (merged and single each against the model). Caveat wording: "Merged acquisition times are ambiguous by definition; the effect is bounded by the ±3 h shift test and the merged–single comparison." Storm case studies (H3) report the shift sensitivity explicitly. |
-| OSI455_single | true per-pixel `t0`/`t1` | Window length: 5th–95th percentile 21.9–26.4 h; 99% 19.8–28.4 h; full range 11.9–38.2 h (§2). No window-length mask inside the main distribution: each corner's parcel runs over exactly that corner's window and both velocities are normalised by the same T, so window length is not an error in the difference. Only vectors outside 18–30 h are excluded (about 20 of 386 023 in 2019). Corner-window skew is measured per cell, not masked (D5). Results are reported with the window-length PDF (`plots/single_sensor_window_pdf.html`), optionally split by window length (< 23, 23–25, > 25 h) where a result looks sensitive to it. Merged vs single (each against the model) measures the cost of the nominal timing. |
+| OSI455_single | true per-pixel `t0`/`t1` | Window length: 5th–95th percentile 21.9–26.4 h; 99% 19.8–28.4 h; full range 11.9–38.2 h (§2). No window-length mask inside the main distribution: each corner's parcel runs over exactly that corner's window and both velocities are normalised by the same T, so window length is not an error in the difference. Only vectors outside 18–30 h are excluded (about 20 of 386 023 in 2019). Cells with corner-window skew > 3 h carry a seam flag used in masking (D5). Results are reported with the window-length PDF (`plots/single_sensor_window_pdf.html`), optionally split by window length (< 23, 23–25, > 25 h) where a result looks sensitive to it. Merged vs single (each against the model) measures the cost of the nominal timing. |
 | S2S_inv | its 24 h bin (00–00 or 12–12 UTC, TBC) | The overlap weighting is built into the inverted displacement, so the mean velocity over the bin is compared directly. The parcel is seeded at the vector's start position at bin start; if S2S_inv positions are bin midpoints (TBC), the parcel is seeded at the midpoint and advected 12 h forward and 12 h back. An inverted vector is a least-squares estimate assuming steady velocity within each pair, not one tracked trajectory, so its temporal response is close to, but not exactly, a uniform 24 h average. |
 | Raw S2S (secondary) | true swath times, ~6–20 h pairs only | Sub-6 h pairs are disregarded (§2). The window spans about two to eight 3 h model records, so the overlap with partly covered records is handled exactly by the constant-within-record integration. |
 
@@ -286,7 +286,7 @@ The native C-grid operators stay for D6 and for the model-only hierarchy work. D
 
 ### D5. Masking
 
-**Revised 2026-11-30; time thresholds revised 2026-12-09.** Masking at the coastline and in open ocean is required for a valid tensor and is decided. Time-threshold handling is decided for OSI455_merged and OSI455_single (below); for raw S2S and S2S_inv it is open (§11).
+**Revised 2026-11-30; time thresholds revised 2026-12-09.** Masking at the coastline and in open ocean is required for a valid tensor and is decided. Time-threshold handling is decided for OSI455_merged, OSI455_single and raw S2S (below); for S2S_inv it is open (§11).
 
 **Required: one shared mask, coast and open ocean.** Model and observation are compared only where both are valid. A native cell enters only if all four corner nodes pass every test below, for the model *and* the product. A box at a coarser rung inherits the valid native-cell area and applies the coverage threshold (D1). Product-vs-product boxes use the joint mask of both products and the model.
 
@@ -305,14 +305,17 @@ Node-level tests:
 **Time thresholds, OSI455 (decided 2026-12-09).**
 - **Flags:** main set {20, 30}; 21 as a sensitivity run; 22–25 excluded (node-level tests above).
 - **OSI455_single window length:** no mask inside the main distribution; only vectors outside 18–30 h (the isolated 12 h and 38 h outliers) are excluded (D2).
-- **OSI455_single corner-window skew:** measured per cell as the largest t0 and t1 difference across the four corners, and not masked. Observed and model tensors share the same four windows, so skew blurs the time the tensor represents but does not bias the difference. It is used as a covariate or in the uncertainty budget (not in σ), plus one sensitivity run with a strict cutoff (e.g. skew > 2 h).
+- **OSI455_single seam flag (decided 2026-12-09):** corner-window skew is measured per cell as the largest t0 or t1 difference across the four corners. Cells with skew > 3 h carry a seam flag, applied in the masking step alongside the 18–30 h window-length mask. Observed and model tensors share the same four windows, so skew blurs the time a tensor represents but does not bias the difference; the 3 h flag removes only the overpass-seam cells where the four windows come from different overpasses. No sensitivity run.
+- **Corner-skew check (15–30 Jul 2019; verification 9):** OSI455_single (16 files, 25 063 four-corner cells, flags {20, 30}, 18–30 h): skew median 0.55 h, 90th percentile 2.1 h, 99th 3.1 h, maximum 5.0 h. Skew follows straight swath and overpass seams, because t0 is piecewise constant per overpass patch, so flagged cells cluster. Share lost at a 1 / 2 / 3 h cutoff: native cells 37 / 12 / 1.0%; 150 km boxes 51 / 17 / 0.8%; 225 km 67 / 26 / 1.9%; 300 km 74 / 27 / 1.3% (non-overlapping 2×2, 3×3 and 4×4 EASE2 blocks, coverage ≥ 0.75). Cutoffs of 1 or 2 h would remove whole regions; 3 h removes isolated seam cells.
 - **OSI455_merged:** exact 24 h windows by definition and no per-pixel times, so corner-skew rules cannot apply. Its timing caveat is bounded by the ±3 h shift test and the merged–single comparison (D2).
 
-**Open: raw S2S and S2S_inv.** Raw S2S 6–20 h pairs may need a stricter skew rule than OSI455_single, because pairs from different swaths can differ by many hours. S2S_inv depends on its delivered bins (TBC). The corner-skew distribution and the share of cells lost at 1, 2 and 3 h cutoffs, for OSI455_single and raw S2S (15–30 Jul 2019), are to be measured first (§11).
+**Raw S2S 6–20 h (decided 2026-12-09).** Corner skew is negligible: maximum 0.007 h (about 25 s) over 1 824 files and 206 310 cells, 15–30 Jul 2019, because each file is one swath pair. The same 3 h seam flag is computed for consistency but removes nothing; no further time-threshold rule beyond the 6–20 h duration class.
+
+**Open: S2S_inv.** Its time-threshold rule depends on the delivered bins (TBC, §2); the 3 h seam flag applies if it carries per-pixel times.
 
 ## 8. Other components
 
-- **Uncertainty (C5):** Monte Carlo of 200 draws per window with the correlated error model (§6), run through the native cell-corner tensor and the tensor aggregation, per product route, rung and duration class. Stored per cell as σ for each tensor component and derived quantity (ζ, δ, D, W), plus the noise variance used for bias correction. A cell is significant where |X_obs − X_model| > 2σ_X. σ_u = σ_d / T uses each vector's own T. Per-product σ handling for OSI455 is in §6. The ±3 h window shift (merged) and corner-window skew (single) are sensitivity tests and covariates, not σ terms.
+- **Uncertainty (C5):** Monte Carlo of 200 draws per window with the correlated error model (§6), run through the native cell-corner tensor and the tensor aggregation, per product route, rung and duration class. Stored per cell as σ for each tensor component and derived quantity (ζ, δ, D, W), plus the noise variance used for bias correction. A cell is significant where |X_obs − X_model| > 2σ_X. σ_u = σ_d / T uses each vector's own T. Per-product σ handling for OSI455 is in §6. The ±3 h window shift (merged) is a sensitivity test and corner-window skew (single) a mask flag; neither is a σ term.
 - **Free-drift null (adoption under consideration; ROADMAP C8):** u = α R(θ) U₁₀, advected as parcels like any member.
   - Wind direction comes from `utau_oce`/`vtau_oce` (i/j, absolute wind direction) and speed from `wspd` in each member's `_sbcwind`. That is ERA5 on the model grid, so no new data are needed.
   - α and θ are fitted by complex regression against OSI455 nominal vectors in a training month (not July) or taken from the literature (α ≈ 2%, θ ≈ 20–30° to the left in the Southern Hemisphere).
@@ -355,7 +358,7 @@ Node-level tests:
 
 ORCA025 against OSI455_merged, OSI455_single, S2S_inv (once received; raw S2S 6–20 h meanwhile) and raw S2S 6–20 h, July 2019 (the S2S window, 13–31 Jul), with:
 - the native rungs plus 150, 225 and 300 km;
-- Lagrangian matching as decided in D2, plus the ±3 h window-shift sensitivity for OSI455_merged, the strict corner-skew sensitivity run for OSI455_single (D5) and the Eulerian diagnostic;
+- Lagrangian matching as decided in D2, plus the ±3 h window-shift sensitivity for OSI455_merged and the Eulerian diagnostic;
 - the §7 shared masks and the correlated-noise Monte Carlo;
 - the free-drift null.
 
@@ -384,10 +387,10 @@ Outputs:
 6. **Aggregation identity with midpoint geometry:** the box-boundary integral at midpoint geometry against the midpoint-area-weighted aggregate of the native cells.
 7. **Lagrangian divergence check:** Green's-theorem δ against ln(A1/A0)/T on synthetic and real cells.
 8. **Parcel integration:** Parcels RK4 through constant-within-record 3 h means against a fine-step reference (and the scratchpad RK2 prototype), for 6–20 h and 24 h windows, including windows that start and end inside a record; check the exact landing on t1 and the step-in-time records; solid-body rotation on the ORCA grid across the periodic seam.
-9. **Corner-skew coverage check (data check, before the pipeline):** distribution of four-corner t0/t1 skew for OSI455_single and raw S2S, 15–30 Jul 2019, and the share of native cells and of boxes at each rung lost at 1, 2 and 3 h skew cutoffs.
+9. **Corner-skew coverage check (data check, before the pipeline):** distribution of four-corner t0/t1 skew for OSI455_single and raw S2S, 15–30 Jul 2019, and the share of native cells and of boxes at each rung lost at 1, 2 and 3 h skew cutoffs. Done 2026-12-09: results in D5; 3 h seam flag adopted.
 
 **Open decisions:**
-- Time-threshold rules for raw S2S 6–20 h pairs and S2S_inv (D5); informed by the corner-skew check (verification 9). Decided for OSI455 on 2026-12-09: no window-length mask inside 18–30 h for single, corner skew measured not masked, merged treated as exact 24 h (D2, D5).
+- Time-threshold rule for S2S_inv (D5), once its bins are known. Decided on 2026-12-09 for OSI455 (single: 18–30 h window-length mask plus a 3 h seam flag; merged exact 24 h) and raw S2S 6–20 h (no skew rule needed) (D2, D5).
 - S2S_inv details, TBC with its author (§2): bin convention, grid, position convention, footprint, uncertainty, geolocation-bias handling, period.
 - Whether to apply the OSI455 tracking-window average to the model (D1).
 - The coverage threshold for aggregated boxes (D1); starting value 75%.

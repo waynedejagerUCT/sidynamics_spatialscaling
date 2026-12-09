@@ -296,9 +296,10 @@ below are unresolved choices that shape the analysis.
   trajectories subsampled to the satellite timestep (G5).
 - **Masking:** coast and open-ocean masks are required for a valid tensor and
   are decided. Time thresholds are decided for OSI455: OSI455_single excludes
-  only windows outside 18–30 h and carries corner-window skew per cell as a
-  covariate, not a mask; OSI455_merged is treated as exact 24 h, bounded by the
-  ±3 h shift test. Raw S2S and S2S_inv rules remain open (design note D5, §11; C4).
+  windows outside 18–30 h and flags seam cells (corner-window skew > 3 h) for
+  masking; OSI455_merged is treated as exact 24 h, bounded by the ±3 h shift
+  test; raw S2S 6–20 h needs no skew rule. The S2S_inv rule remains open
+  (design note D5, §11; C4).
 - **Spatial comparability:** open choices are listed in design note §11:
   smoothing the model like the OSI455 tracking window, the box coverage
   threshold, the 450/600 km rungs, the error correlation length, and a
