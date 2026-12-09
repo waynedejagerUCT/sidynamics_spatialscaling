@@ -153,10 +153,18 @@ resolved or is lost across the hierarchy.
 │   │                                     size, usable window (design note §6).
 │   ├── correlation_vs_scale.html         ORCA025–OSI455 vorticity correlation vs
 │   │                                     box size; free-drift baseline pending.
-│   └── osi455_footprint_sampling.html    Interactive: synthetic drift field sampled
-│                                         at grid spacing Δ with an overlapping
-│                                         footprint F (OSI455 75 / 137.5 km); speed,
-│                                         ζ and deformation, underlying vs retrieved.
+│   ├── osi455_footprint_sampling.html    Interactive: synthetic drift field sampled
+│   │                                     at grid spacing Δ with an overlapping
+│   │                                     footprint F (OSI455 75 / 137.5 km); speed,
+│   │                                     ζ and deformation, underlying vs retrieved.
+│   ├── observation_time_windows.html     Example displacement windows of OSI455_merged,
+│   │                                     OSI455_single, S2S_inv and raw S2S against
+│   │                                     the 3 h model records (design note D2), plus
+│   │                                     box plots of measured t0, t1 and duration,
+│   │                                     15–30 Jul 2019.
+│   └── single_sensor_window_pdf.html     Probability density of OSI455_single window
+│                                         length t1 − t0, all retrieved 2019 vectors;
+│                                         mean, median, percentiles, Gaussian check.
 └── misc/             Exploratory scripts (compute_monthly_mean.py: OSISAF 455
                       monthly means; dataset_exploring.py).
 ```
@@ -287,9 +295,10 @@ below are unresolved choices that shape the analysis.
   Time-sensitive metrics such as the meandering index also need model
   trajectories subsampled to the satellite timestep (G5).
 - **Masking:** coast and open-ocean masks are required for a valid tensor and
-  are decided; masking by time thresholds (e.g. corner-window skew) needs further
-  discussion, since large gaps in the tensor fields are themselves a problem
-  (design note D5, §11; C4).
+  are decided. Time thresholds are decided for OSI455: OSI455_single excludes
+  only windows outside 18–30 h and carries corner-window skew per cell as a
+  covariate, not a mask; OSI455_merged is treated as exact 24 h, bounded by the
+  ±3 h shift test. Raw S2S and S2S_inv rules remain open (design note D5, §11; C4).
 - **Spatial comparability:** open choices are listed in design note §11:
   smoothing the model like the OSI455 tracking window, the box coverage
   threshold, the 450/600 km rungs, the error correlation length, and a
