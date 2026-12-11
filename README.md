@@ -43,12 +43,14 @@ deployments.
 
 - NEMO SI3 (`SEAICE_DYN_003`) ice velocity fields at multiple grid resolutions,
   coarse to fine: ORCA2, ORCA1, ORCA05, ORCA025, GLOB16.
-- Satellite drift retrievals, kept as three separate streams: OSI455_merged
+- Satellite drift retrievals, kept as separate streams: OSI455_merged
   (daily, multi-sensor, 75 km), OSI455_single (daily, AMSR2, 75 km, true
-  per-pixel times) and S2S. The S2S stream is S2S_inv (swath-to-swath vectors
-  inverted into 24 h bins by the S2S author; awaited, details to be confirmed),
-  with raw OSISAF S2S swath-to-swath drift (62.5 km, ~6–20 h pairs only) as a
-  secondary sub-daily stream; locations under [Data](#data).
+  per-pixel times) and S2S. The S2S stream for the initial analysis is
+  S2S_tinv: our own inversion of raw OSISAF S2S swath-to-swath pair tensors
+  (62.5 km, 3–24 h pairs) into 3-hourly velocity-gradient tensors (6 h as the
+  fallback) and their 24 h average. S2S_inv, the S2S author's own hourly
+  inversion, is awaited and will be a separate stream; locations under
+  [Data](#data).
 - Kinematics are Lagrangian wherever possible: model parcels are seeded at each
   observed start position and time and followed over the observed window
   (design note D2, which also lists the analyses that stay Eulerian, such as
@@ -64,7 +66,7 @@ C-grid velocities directly (choice and settings: design note D2).
 
 Each diagnostic is computed for every hierarchy member and satellite product,
 compared at each rung of a scale ladder (each product's native grid, then common
-boxes of 150–300 km), and carries the satellite retrieval uncertainty through so
+boxes of 150–600 km), and carries the satellite retrieval uncertainty through so
 that only significant differences are interpreted. The design is in
 [`PipelineDesign_ModelSatellite.md`](PipelineDesign_ModelSatellite.md).
 
@@ -264,7 +266,8 @@ is pointed at the HDD. Variant runs are read with
 │                             true sensing-time t0/t1 maps; 2019 only (SH files only)
 └── S2S/                      OSISAF S2S swath-to-swath drift, 62.5 km (polar stereographic)
     └── <YYYY>/<MM>/<DD>/     Per-swath-pair files (AMSR2), <DD> = end-swath day;
-                              currently 13–31 Jul 2019 only (raw S2S; S2S_inv not yet held)
+                              currently 13–31 Jul 2019 only (raw S2S, the S2S_tinv input;
+                              S2S_inv not yet held)
 ```
 
 ## Open gaps and decisions
@@ -277,11 +280,17 @@ below are unresolved choices that shape the analysis.
 
 **Observational data**
 
-- **S2S_inv:** awaited from the S2S author; bin convention, grid (assumed 75 km
-  EASE2), position convention, footprint, uncertainty and period are to be
-  confirmed (B7; design note §2).
-- **Swath coverage:** raw S2S is held only for 13–31 Jul 2019; extending it is
-  lower priority once S2S_inv arrives (B2).
+- **S2S_inv:** awaited from the S2S author (no reply yet). It is an hourly
+  inverse product, not 24 h bins. Delivery, grid, positions, footprint,
+  uncertainty, period and the inversion set-up (J_constr, σ_i per pair, pair
+  correlation, whether M is Lagrangian) are to be confirmed (B7; design note §2).
+- **S2S_tinv:** our interim S2S stream (design note §2, §8; C9). Its viability,
+  the starting bin length and the S2S flag rule are decided by the step 0
+  feasibility checks (B8); 3 h versus 6 h and the constraint strength by the
+  step 4 recovery test. The inertial-period test is sensitive to the
+  constraint strength, so a weaker-constraint run is reported alongside.
+- **Swath coverage:** raw S2S is held only for 13–31 Jul 2019, which limits
+  S2S_tinv to that window; extending it is open (B2).
 - **Season coverage:** OSI455_merged March and October 2019 are almost entirely
   wind-blended, so merged is usable April–September only; OSI455_single covers
   April–October.
@@ -294,23 +303,25 @@ below are unresolved choices that shape the analysis.
 
 **Diagnostics**
 
-- **Time matching:** decided as Lagrangian (design note D2; C3). Open within it:
-  the ±3 h timing sensitivity for OSI455_merged and the S2S_inv bin convention.
+- **Time matching:** decided as Lagrangian (design note D2; C3); S2S_tinv is
+  Lagrangian within each pair and fixed-cell across pairs. Open within it: the
+  ±3 h timing sensitivity for OSI455_merged and the S2S_inv delivery.
   Time-sensitive metrics such as the meandering index also need model
   trajectories subsampled to the satellite timestep (G5).
 - **Masking:** coast and open-ocean masks are required for a valid tensor and
   are decided. Time thresholds are decided for OSI455: OSI455_single excludes
   windows outside 18–30 h and flags seam cells (corner-window skew > 3 h) for
   masking; OSI455_merged is treated as exact 24 h, bounded by the ±3 h shift
-  test; raw S2S 6–20 h needs no skew rule. The S2S_inv rule remains open
-  (design note D5, §11; C4).
+  test; raw S2S pairs need no skew rule. The S2S flag rule waits for the
+  step 0 checks (B8), and the S2S_inv rule remains open (design note D5, §11;
+  C4).
 - **Spatial comparability:** decided at approval (design note §11): 50% box
   coverage for now (to revisit), 450/600 km rungs run and kept or dropped on
   results, L_c bracket 75/150 km until RO1 covariances (B3), tracking-window
   average on the fine-resolution model rungs. Still open: the per-product
   re-estimate of satellite effective resolution (C7).
-- **Free-drift baseline:** adopted, using Marc de Vos's sea ice model; details
-  when diagnosis of results starts (C8).
+- **Free-drift baseline:** adopted, using Marc de Vos's sea ice model; deferred
+  in the initial analysis phase, details when diagnosis of results starts (C8).
 - **Convergence:** cells where `beta_evp` exceeds `nn_nevp` are carried as a
   coverage fraction and used to stratify misfits, not to mask them (design note
   D5; ~0.3% of ORCA025 ice area in July); the ORCA025 100/500/2000 test covers
