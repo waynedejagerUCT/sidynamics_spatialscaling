@@ -1,0 +1,296 @@
+{
+ "provenance": {
+  "script": "checks/s0_s2s_feasibility.py",
+  "args": {
+   "year": 2019,
+   "month": 7,
+   "member": "ORCA025",
+   "pair_hours": [
+    0.0,
+    24.0
+   ],
+   "bin_hours": [
+    3.0,
+    6.0,
+    12.0
+   ],
+   "min_bin_share": 0.7,
+   "min_area_frac": 0.5,
+   "min_redundancy": 2.0,
+   "out": "/home/waynedj/Projects/sidynamics_spatialscaling/checks/results"
+  },
+  "git_commit": "a0d414d",
+  "uncommitted_changes": true,
+  "created": "2026-12-11T12:03:09+00:00",
+  "s2s_root": "/home/waynedj/Data/seaicedrift/osisaf/S2S"
+ },
+ "thresholds": {
+  "min_bin_share": 0.7,
+  "min_area_frac": 0.5,
+  "min_redundancy": 2.0,
+  "pair_hours": [
+   0.0,
+   24.0
+  ],
+  "bin_hours": [
+   3.0,
+   6.0,
+   12.0
+  ],
+  "cluster_hours": 3.0
+ },
+ "inventory": {
+  "pair_files": 8907,
+  "swaths": 277,
+  "candidate_in_range_pairs_not_held": 301,
+  "usable_span_utc": [
+   "2019-07-15T00:00:00+00:00",
+   "2019-07-30T00:00:00+00:00"
+  ],
+  "usable_days": 15,
+  "swath_time_offset_max_inconsistency_s": 0.0
+ },
+ "durations": {
+  "swath_level_hours": {
+   "p5": 3.337861111111111,
+   "p50": 29.688055555555554,
+   "p95": 59.364555555555555,
+   "min": 1.5955555555555556,
+   "max": 70.85833333333333
+  },
+  "pairs_in_range": 3472,
+  "pairs_lt_3h": 248,
+  "pairs_gt_range": 5435
+ },
+ "flags": {
+  "share_all": {
+   "0": 0.00843742934838968,
+   "3": 0.21538931297709923,
+   "4": 0.513099085803515,
+   "5": 0.05684713884010946,
+   "6": 5.317029148529718e-05,
+   "7": 0.20242725980166557,
+   "10": 9.050262380476116e-05,
+   "12": 0.00043566728972923777,
+   "13": 0.00034581601056549573,
+   "14": 0.0021974722685733925,
+   "17": 0.0006771447450628505
+  },
+  "share_in_range": {
+   "0": 0.008959721391634713,
+   "3": 0.21538931297709923,
+   "4": 0.5105850775671017,
+   "5": 0.05701034228022654,
+   "6": 5.178175678052556e-05,
+   "7": 0.20561963977908326,
+   "10": 5.2450135434622014e-05,
+   "12": 6.896612375558448e-05,
+   "13": 8.532381186899778e-05,
+   "14": 0.0014048615752629543,
+   "17": 0.0007725226017518556
+  },
+  "finite_drift_share": {
+   "0": 1.0,
+   "3": 0.0,
+   "4": 0.0,
+   "5": 0.0,
+   "6": 0.0,
+   "7": 0.0,
+   "10": 0.0,
+   "12": 0.0,
+   "13": 1.0,
+   "14": 0.0,
+   "17": 1.0
+  },
+  "meanings": {
+   "0": "nominal",
+   "3": "land",
+   "4": "not_ice",
+   "5": "coast_and_MIZ",
+   "7": "no_image",
+   "10": "low_correlation",
+   "12": "not_consistent_with_neighbours",
+   "13": "corrected_with_neighbours",
+   "14": "no_neighbours",
+   "17": "smaller_pattern"
+  },
+  "cells_valid_f0_13_17_with_13_corner": 0.01735907847385643,
+  "cells_valid_f0_13_17_with_17_corner": 0.09768242425373222
+ },
+ "model": {
+  "aligned": true,
+  "n_records": 1824,
+  "first": 1552867200.0,
+  "last": 1572566400.0
+ },
+ "by_flag_set": {
+  "f0": {
+   "cells": {
+    "assessed": 3134,
+    "assessed_area_km2": 11918079.968880016
+   },
+   "observed_days": {
+    "of": 15,
+    "area_median": 15.0,
+    "area_p10": 6.0,
+    "area_p90": 15.0
+   },
+   "decision": {
+    "3h": {
+     "area_frac_ge_thr": 0.0,
+     "median_share": 0.2916666666666667,
+     "p25_share": 0.2604166666666667,
+     "p75_share": 0.35833333333333334,
+     "share_floor": 0.125
+    },
+    "6h": {
+     "area_frac_ge_thr": 0.051165449586536425,
+     "median_share": 0.5416666666666666,
+     "p25_share": 0.5,
+     "p75_share": 0.6,
+     "share_floor": 0.25
+    },
+    "12h": {
+     "area_frac_ge_thr": 0.7982129231283549,
+     "median_share": 1.0,
+     "p25_share": 0.7666666666666667,
+     "p75_share": 1.0,
+     "share_floor": 0.5
+    }
+   },
+   "median_redundancy": 2.0789473684210527,
+   "start_bin": "12 h",
+   "valid_swath_times_per_observed_day_median": 2.8,
+   "gap_hours": {
+    "p10": 1.625138888888889,
+    "p50": 8.064583333333333,
+    "p90": 14.990763888888889
+   },
+   "overpass_clusters": {
+    "per_observed_day_median": 2.0,
+    "per_observed_day_p10": 1.9333333333333333,
+    "per_observed_day_p90": 2.0,
+    "span_hours_median": 0.0,
+    "span_hours_p90": 1.6393055555555556,
+    "inter_cluster_gap_hours": {
+     "p10": 8.026291666666667,
+     "p50": 13.330208333333333,
+     "p90": 15.021875,
+     "max": 326.5261111111111
+    }
+   }
+  },
+  "f0_13": {
+   "cells": {
+    "assessed": 3135,
+    "assessed_area_km2": 11921628.702698603
+   },
+   "observed_days": {
+    "of": 15,
+    "area_median": 15.0,
+    "area_p10": 6.0,
+    "area_p90": 15.0
+   },
+   "decision": {
+    "3h": {
+     "area_frac_ge_thr": 0.0,
+     "median_share": 0.2916666666666667,
+     "p25_share": 0.26136363636363635,
+     "p75_share": 0.35833333333333334,
+     "share_floor": 0.125
+    },
+    "6h": {
+     "area_frac_ge_thr": 0.05211666362187444,
+     "median_share": 0.5416666666666666,
+     "p25_share": 0.5,
+     "p75_share": 0.6,
+     "share_floor": 0.25
+    },
+    "12h": {
+     "area_frac_ge_thr": 0.7982729894701028,
+     "median_share": 1.0,
+     "p25_share": 0.7666666666666667,
+     "p75_share": 1.0,
+     "share_floor": 0.5
+    }
+   },
+   "median_redundancy": 2.121212121212121,
+   "start_bin": "12 h",
+   "valid_swath_times_per_observed_day_median": 2.8,
+   "gap_hours": {
+    "p10": 1.625138888888889,
+    "p50": 8.064583333333333,
+    "p90": 14.990416666666667
+   },
+   "overpass_clusters": {
+    "per_observed_day_median": 2.0,
+    "per_observed_day_p10": 1.9333333333333333,
+    "per_observed_day_p90": 2.0,
+    "span_hours_median": 0.0,
+    "span_hours_p90": 1.6393055555555556,
+    "inter_cluster_gap_hours": {
+     "p10": 8.026388888888889,
+     "p50": 13.32920138888889,
+     "p90": 15.021527777777777,
+     "max": 326.5261111111111
+    }
+   }
+  },
+  "f0_13_17": {
+   "cells": {
+    "assessed": 3396,
+    "assessed_area_km2": 12908828.078677904
+   },
+   "observed_days": {
+    "of": 15,
+    "area_median": 15.0,
+    "area_p10": 7.0,
+    "area_p90": 15.0
+   },
+   "decision": {
+    "3h": {
+     "area_frac_ge_thr": 0.0,
+     "median_share": 0.3,
+     "p25_share": 0.26136363636363635,
+     "p75_share": 0.35833333333333334,
+     "share_floor": 0.125
+    },
+    "6h": {
+     "area_frac_ge_thr": 0.05487988574453775,
+     "median_share": 0.5416666666666666,
+     "p25_share": 0.5,
+     "p75_share": 0.6,
+     "share_floor": 0.25
+    },
+    "12h": {
+     "area_frac_ge_thr": 0.8056298370565509,
+     "median_share": 1.0,
+     "p25_share": 0.7666666666666667,
+     "p75_share": 1.0,
+     "share_floor": 0.5
+    }
+   },
+   "median_redundancy": 2.119047619047619,
+   "start_bin": "12 h",
+   "valid_swath_times_per_observed_day_median": 2.8,
+   "gap_hours": {
+    "p10": 1.625,
+    "p50": 8.063472222222222,
+    "p90": 14.987916666666667
+   },
+   "overpass_clusters": {
+    "per_observed_day_median": 2.0,
+    "per_observed_day_p10": 1.9333333333333333,
+    "per_observed_day_p90": 2.0,
+    "span_hours_median": 0.0,
+    "span_hours_p90": 1.639513888888889,
+    "inter_cluster_gap_hours": {
+     "p10": 8.0275,
+     "p50": 13.329722222222221,
+     "p90": 15.021458333333333,
+     "max": 326.53041666666667
+    }
+   }
+  }
+ }
+}

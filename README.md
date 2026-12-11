@@ -47,8 +47,8 @@ deployments.
   (daily, multi-sensor, 75 km), OSI455_single (daily, AMSR2, 75 km, true
   per-pixel times) and S2S. The S2S stream for the initial analysis is
   S2S_tinv: our own inversion of raw OSISAF S2S swath-to-swath pair tensors
-  (62.5 km, 3–24 h pairs) into 3-hourly velocity-gradient tensors (6 h as the
-  fallback) and their 24 h average. S2S_inv, the S2S author's own hourly
+  (62.5 km, 0–24 h pairs) into velocity-gradient tensors at 12 h and 24 h
+  bins, compared with each other and with OSI455. S2S_inv, the S2S author's own hourly
   inversion, is awaited and will be a separate stream; locations under
   [Data](#data).
 - Kinematics are Lagrangian wherever possible: model parcels are seeded at each
@@ -114,14 +114,19 @@ resolved or is lost across the hierarchy.
 .
 ├── analysis/         (planned) command-line runs that produce comparison results
 │                     (run_*.py; design note §9).
-├── checks/           (planned) one script per build-step check or data check,
-│                     named by step (s0_…, s1_…); results/ holds a Markdown
-│                     summary of each run (numbers against expected values).
+├── checks/           One script per build-step check or data check, named by step:
+│   ├── s0_s2s_feasibility.py   Step 0: whether raw S2S pairs can be inverted to
+│   │                           sub-daily tensors (per-cell bin coverage, overpass
+│   │                           clusters, flags, usable span, model record alignment).
+│   └── results/                Markdown summary (+ JSON numbers, PNG figures) of
+│                               each check run, numbers against expected values.
 ├── preprocessing/    (planned) command-line builders of observation, model and
 │                     free-drift intermediates, written to ~/Data (build_*.py;
 │                     design note §9).
 ├── scripts/          Importable library (no side effects on import) and the NEMO
 │                     configuration utilities:
+│   ├── config.py             Paths and decided constants for the comparison
+│   │                         pipeline, each pointing to its design-note section.
 │   ├── audit_domain_cfg.py   Read-only audit of domain_cfg files for inclusion
 │   │                         in the SEAICE_DYN_003 resolution hierarchy.
 │   ├── trim_domain_cfg.py    Trims a domain_cfg file to a southern band below a
@@ -220,7 +225,7 @@ written:
 
 ```
 comparison/
-├── L1_obs/<product>/<YYYY>/<MM>/              observation vectors (S2S: 3–24 h pairs)
+├── L1_obs/<product>/<YYYY>/<MM>/              observation vectors (S2S: 0–24 h pairs)
 ├── L2_model/<member>/<product>/<YYYY>/<MM>/   model parcels at that product's nodes
 ├── L3_tensor/<source>/<product>/              native-cell and box tensors, Monte Carlo σ
 └── s2s_tinv/<source>/                         S2S tensor inversion, observed and model
@@ -354,11 +359,11 @@ below are unresolved choices that shape the analysis.
   inverse product, not 24 h bins. Delivery, grid, positions, footprint,
   uncertainty, period and the inversion set-up (J_constr, σ_i per pair, pair
   correlation, whether M is Lagrangian) are to be confirmed (B7; design note §2).
-- **S2S_tinv:** our interim S2S stream (design note §2, §8; C9). Its viability,
-  the starting bin length and the S2S flag rule are decided by the step 0
-  feasibility checks (B8); 3 h versus 6 h and the constraint strength by the
-  step 4 recovery test. The inertial-period test is sensitive to the
-  constraint strength, so a weaker-constraint run is reported alongside.
+- **S2S_tinv:** our interim S2S stream (design note §2, §8; C9). The step 0
+  checks (B8) set it to 12 h and 24 h bins (each cell sees two AMSR2 overpass
+  clusters a day, so 3 h and 6 h are not resolved), 0–24 h pairs, flags
+  {0, 13, 17} and the span 15–29 Jul 2019. The constraint strength is set by
+  the step 4 recovery test, with a weaker-constraint run alongside.
 - **Swath coverage:** raw S2S is held only for 13–31 Jul 2019, which limits
   S2S_tinv to that window; extending it is open (B2).
 - **Season coverage:** OSI455_merged March and October 2019 are almost entirely
@@ -382,8 +387,9 @@ below are unresolved choices that shape the analysis.
   are decided. Time thresholds are decided for OSI455: OSI455_single excludes
   windows outside 18–30 h and flags seam cells (corner-window skew > 3 h) for
   masking; OSI455_merged is treated as exact 24 h, bounded by the ±3 h shift
-  test; raw S2S pairs need no skew rule. The S2S flag rule waits for the
-  step 0 checks (B8), and the S2S_inv rule remains open (design note D5, §11;
+  test; raw S2S pairs need no skew rule. S2S flags are {0, 13, 17}, with flag 13
+  handled like OSI455 flag 21 and flag 17 like flag 20 (B8); the S2S_inv rule
+  remains open (design note D5, §11;
   C4).
 - **Spatial comparability:** decided at approval (design note §11): 50% box
   coverage for now (to revisit), 450/600 km rungs run and kept or dropped on
