@@ -118,6 +118,8 @@ resolved or is lost across the hierarchy.
 │   ├── s0_s2s_feasibility.py   Step 0: whether raw S2S pairs can be inverted to
 │   │                           sub-daily tensors (per-cell bin coverage, overpass
 │   │                           clusters, flags, usable span, model record alignment).
+│   ├── s1_readers.py           Step 1: readers against known values (end points,
+│   │                           windows, σ, flags, counts) and S2S triplet closure.
 │   └── results/                Markdown summary (+ JSON numbers, PNG figures) of
 │                               each check run, numbers against expected values.
 ├── preprocessing/    (planned) command-line builders of observation, model and
@@ -127,6 +129,8 @@ resolved or is lost across the hierarchy.
 │                     configuration utilities:
 │   ├── config.py             Paths and decided constants for the comparison
 │   │                         pipeline, each pointing to its design-note section.
+│   ├── satdrift.py           Readers for OSI455_merged, OSI455_single and raw S2S
+│   │                         pairs, returning one standard Dataset per window/pair.
 │   ├── audit_domain_cfg.py   Read-only audit of domain_cfg files for inclusion
 │   │                         in the SEAICE_DYN_003 resolution hierarchy.
 │   ├── trim_domain_cfg.py    Trims a domain_cfg file to a southern band below a

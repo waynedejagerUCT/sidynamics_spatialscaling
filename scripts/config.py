@@ -3,8 +3,9 @@
 Purpose : one place for data locations and for the constants fixed by decisions in
           PipelineDesign_ModelSatellite.md ("design note"); each constant names the
           section that decided it. Changing a decision is a one-line diff here.
-Status  : created in build step 0 (S2S constants only); extended in step 1 (OSI455,
-          ladder, masks, Monte Carlo). kinematics.DATA_ROOTS moves here in step 1.
+Status  : created in build step 0 (S2S constants); step 1 added OSI455, the S2S sigma
+          curve and the NEMO roots (kinematics.DATA_ROOTS now reads NEMO_ROOTS).
+          Later steps add ladder, masks and Monte Carlo constants.
 Usage   : from config import S2S_ROOT, S2S_PAIR_HOURS  (with scripts/ on sys.path)
 """
 from pathlib import Path
@@ -12,7 +13,10 @@ from pathlib import Path
 HOME = Path.home()
 
 # --- Data locations (outside the repository; README §Data) -------------------------
-NEMO_ROOTS = {"v2": HOME / "Data/NEMO/SEAICE_DYN_003_v2"}      # nn_nevp = 500 (README §Data)
+NEMO_ROOTS = {"v1": HOME / "Data/NEMO/SEAICE_DYN_003_v1",      # nn_nevp = 100, 8 _icemod fields (external HDD)
+              "v2": HOME / "Data/NEMO/SEAICE_DYN_003_v2"}      # nn_nevp = 500, 29 _icemod fields; also ORCA025_NEVP2000
+OSI455_ROOTS = {"merged": HOME / "Data/seaicedrift/osisaf/OSI455/south/merged",            # <YYYY>/<MM>/*.nc
+                "single": HOME / "Data/seaicedrift/osisaf/OSI455/south/single_sensor"}     # <YYYY>/<MM>/*.nc (AMSR2)
 S2S_ROOT = HOME / "Data/seaicedrift/osisaf/S2S"                 # raw S2S, <YYYY>/<MM>/<DD>/*.nc, DD = end-swath day
 INTERMEDIATE_ROOT = HOME / "Data/intermediate/SEAICE_DYN_003/comparison"   # README §Repository conventions
 
@@ -35,6 +39,21 @@ S2S_FLAG_SETS = {                    # inclusion sets compared in the step 0 che
     "f0": (0,),
     "f0_13": (0, 13),
     "f0_13_17": (0, 13, 17)}
+
+# S2S node sigma_d(T), interim (§6): per-component RMSE (km) against duration (h), SH AMSR2,
+# read by eye off L21 Fig. 5b (mean of the dX and dY half-widths; about +-0.3 km reading error),
+# with the 24 h point from L21 Table 2 (1.36 / 1.62 km). Interpolated linearly in log T.
+S2S_SIGMA_D_CURVE = ((1.7, 0.6), (6.0, 0.9), (12.0, 1.2), (18.0, 1.4), (24.0, 1.49), (36.0, 2.0), (48.0, 2.6))
+S2S_SIGMA_FLAG_FACTOR = {0: 1.0, 13: 7.0, 17: 2.0}    # multiplier on sigma_d(T); from step 1 triplet closure (§6; decided 2026-12-11)
+
+# --- OSI455 (design note §2, §6, D2, D5) ---------------------------------------------
+OSI455_FLAGS_MAIN = (20, 21, 30)          # D5, decided 2026-12-09
+OSI455_FLAGS_SENSITIVITY = (20, 30)
+OSI455_FLAG_COVARIATES = {21: "corrected corners per cell"}
+OSI455_MONTHS = {"merged": range(4, 10), "single": range(4, 11)}   # Apr-Sep / Apr-Oct, windows ending in these months (D5)
+OSI455_SINGLE_WINDOW_HOURS = (18.0, 30.0)  # single-sensor window-length limits (D2, D5)
+OSI455_SEAM_SKEW_HOURS = 3.0               # corner-window skew seam flag, applied per cell in step 2 (D5)
+OSI455_WINDOW_END_UTC_HOUR = 12            # merged windows run 12:00 -> 12:00 UTC; file stamp = window end (§2)
 
 # --- Model (design note §1, D5) -------------------------------------------------------
 MODEL_RECORD_HOURS = 3.0             # sivelu/sivelv are 3 h means (§1)

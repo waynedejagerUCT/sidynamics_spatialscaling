@@ -26,7 +26,7 @@ The validation report (OSI-455 VALR, SAF/OSI/CDOP3/MET/SCI/RP/419) is cited by b
 - QC: each vector is compared with the mean of its 8 neighbours (neighbours with correlation < 0.5 are excluded from the mean). If it differs by more than Δmax = 10 km, it is re-optimised within 10 km of the neighbour mean (flag 21) or rejected (flag 13). Vectors with correlation < 0.3 are rejected (flag 11).
 
 **Vectors and time (PUM §4.2, §4.6; ATBD §1.6)**
-- `dX` and `dY` (km) are differences in the EASE2 grid x and y coordinates (the CF definition). EASE2 is LAEA on WGS84 (EPSG:6932); the SH grid is 144 × 144 at 75 km. `lat1`/`lon1` give the end positions.
+- `dX` and `dY` (km) are differences in the EASE2 grid x and y coordinates (the CF definition). EASE2 is LAEA on WGS84 (EPSG:6932); the SH grid is 144 × 144 at 75 km. `lat1`/`lon1` give the end positions; this holds for the merged files (< 1 m), but **in the held single-sensor AMSR2 files `lat1`/`lon1` disagree with `dX`/`dY` by a median ~20 km**, while their `dX`/`dY` agree with merged (step 1 check, 2026-12-11). The pipeline places end points from `dX`/`dY`.
 - In the single-sensor files, `t0`/`t1` are mean sensing-time maps, typically 8–16 UTC, so durations run about 21–27 h. **In the merged (multi-oi) files we hold, `t0`/`t1` are exactly 12 UTC**: the timing mismatch is folded into the uncertainty through σ¹².
 - The file time coordinate is the window end.
 - Filename: `ice_drift_sh_ease2-750_cdr-v1p0[-<source>]_24h-<YYYYMMDD>1200.nc`. No source tag means multi-oi.
@@ -52,7 +52,7 @@ The validation report (OSI-455 VALR, SAF/OSI/CDOP3/MET/SCI/RP/419) is cited by b
 
 **Verified in the held 2019 merged files:** March and October have 0% nominal vectors (76% and 95% flag 25). April–September are 72–89% flag 30 and 4–12% flag 22.
 
-## S2S (L21; held: AMSR2, Weddell Sea, start swaths from 13 Jul, end swaths 15–31 Jul 2019)
+## S2S (L21; held: AMSR2, start swaths from 13 Jul, end swaths 15–31 Jul 2019; L21 calls the subset Weddell Sea, but the held files cover the whole Antarctic ice pack, step 0)
 
 - The held files are the published research subset, doi:10.21343/0asd-6t60. It was chosen for its "sharp spatial gradients and rotation patterns caused by low pressure systems".
 - A matching daily-map (DM) subset at 62.5 km exists, doi:10.21343/yfj4-2528. It is **not held**.

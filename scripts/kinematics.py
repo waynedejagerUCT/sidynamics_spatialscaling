@@ -3,9 +3,9 @@ sivelu/sivelv are native U/V-point values, although the files label them as T-po
 import glob
 import numpy as np, xarray as xr
 
-DATA_ROOTS = {"v1": "/home/waynedj/Data/NEMO/SEAICE_DYN_003_v1",    # nn_nevp = 100, 8 _icemod fields
-              "v2": "/home/waynedj/Data/NEMO/SEAICE_DYN_003_v2"}    # nn_nevp = 500, 29 _icemod fields;
-                                                                    # also holds ORCA025_NEVP2000 (nn_nevp = 2000)
+from config import NEMO_ROOTS
+DATA_ROOTS = {k: str(v) for k, v in NEMO_ROOTS.items()}           # v1: nn_nevp = 100; v2: nn_nevp = 500
+                                                                    # (v2 also holds ORCA025_NEVP2000); see config.py
 DATA_ROOT = DATA_ROOTS["v1"]       # default; members not held locally are skipped by the plot scripts
 ICE_MIN = 0.15                     # siconc threshold for ice cells
 DEF_FLOOR = 1e-8                   # s-1; rotation ratio not evaluated below this total deformation
