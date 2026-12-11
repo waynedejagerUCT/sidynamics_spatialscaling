@@ -120,6 +120,8 @@ resolved or is lost across the hierarchy.
 │   │                           clusters, flags, usable span, model record alignment).
 │   ├── s1_readers.py           Step 1: readers against known values (end points,
 │   │                           windows, σ, flags, counts) and S2S triplet closure.
+│   ├── s2_operator.py          Step 2: operator and aggregation on synthetic fields and
+│   │                           real data; reruns of design-phase verifications 10–12.
 │   └── results/                Markdown summary (+ JSON numbers, PNG figures) of
 │                               each check run, numbers against expected values.
 ├── preprocessing/    (planned) command-line builders of observation, model and
@@ -129,6 +131,10 @@ resolved or is lost across the hierarchy.
 │                     configuration utilities:
 │   ├── config.py             Paths and decided constants for the comparison
 │   │                         pipeline, each pointing to its design-note section.
+│   ├── sphere_ops.py         Sphere geometry, polar frame and the Green's-theorem
+│   │                         tensor operator with derived quantities (ζ, δ, D, W).
+│   ├── comparison_grid.py    Native-cell inset-polygon tensors, cell masks, EASE2 box
+│   │                         ladder and tensor aggregation (fractional overlap for S2S).
 │   ├── satdrift.py           Readers for OSI455_merged, OSI455_single and raw S2S
 │   │                         pairs, returning one standard Dataset per window/pair.
 │   ├── audit_domain_cfg.py   Read-only audit of domain_cfg files for inclusion

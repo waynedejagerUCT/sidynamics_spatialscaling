@@ -5,7 +5,8 @@ Purpose : one place for data locations and for the constants fixed by decisions 
           section that decided it. Changing a decision is a one-line diff here.
 Status  : created in build step 0 (S2S constants); step 1 added OSI455, the S2S sigma
           curve and the NEMO roots (kinematics.DATA_ROOTS now reads NEMO_ROOTS).
-          Later steps add ladder, masks and Monte Carlo constants.
+          Step 2 added the operator and comparison-grid constants. Later steps add
+          Monte Carlo constants.
 Usage   : from config import S2S_ROOT, S2S_PAIR_HOURS  (with scripts/ on sys.path)
 """
 from pathlib import Path
@@ -54,6 +55,15 @@ OSI455_MONTHS = {"merged": range(4, 10), "single": range(4, 11)}   # Apr-Sep / A
 OSI455_SINGLE_WINDOW_HOURS = (18.0, 30.0)  # single-sensor window-length limits (D2, D5)
 OSI455_SEAM_SKEW_HOURS = 3.0               # corner-window skew seam flag, applied per cell in step 2 (D5)
 OSI455_WINDOW_END_UTC_HOUR = 12            # merged windows run 12:00 -> 12:00 UTC; file stamp = window end (§2)
+
+# --- Operator and comparison grid (design note D1, D4, D5) ----------------------------
+INSET_FRACTION = 0.40                      # inset square 0.40-0.60 of each cell in node-index space (D4)
+SEAM_SKEW_HOURS = OSI455_SEAM_SKEW_HOURS   # corner t0/t1 skew above this flags the cell (any stream; D5)
+EASE2_NODE0_KM = (-5362.5, 5362.5)         # first OSI455 node (xc[0], yc[0]); boxes are anchored here (D1)
+EASE2_SPACING_KM = 75.0
+EASE2_NODES = 144
+LADDER_CELLS = (2, 3, 4, 6, 8)             # box side in OSI455 cells: 150, 225, 300, 450, 600 km (D1)
+BOX_COVERAGE_MIN = 0.50                    # valid native-cell area share to keep a box (D1, revisit after results)
 
 # --- Model (design note §1, D5) -------------------------------------------------------
 MODEL_RECORD_HOURS = 3.0             # sivelu/sivelv are 3 h means (§1)

@@ -26,8 +26,8 @@ Living document: what is done and what is left. Scientific goals: [ProjectOutlin
 
 **Next up** (build order revised 2026-12-11, design note §11; supersedes the 2026-12-09 order). Initial phase: ORCA025 against OSI455_merged, OSI455_single and S2S_tinv, 15–29 Jul 2019. One step at a time, each followed by a quick check, each started only on the user's instruction:
 0. ✅ B8 S2S feasibility data checks (2026-12-11): S2S_tinv at 12 h and 24 h bins, 0–24 h pairs, flags {0, 13, 17}, span 15–29 Jul.
-1. C2 readers (`scripts/satdrift.py`): OSI455 streams as decided; raw S2S 0–24 h pairs with σ_d(T).
-2. D4 inset-polygon operator and aggregation on 75 km EASE2 and 62.5 km S2S cells, per OSI455 window and per S2S pair; verifications 1, 6, 7 and 12 as tests (also D2).
+1. ✅ C2 readers (`scripts/satdrift.py`, 2026-12-11): OSI455 streams as decided; raw S2S 0–24 h pairs with σ_d(T).
+2. ✅ D4 inset-polygon operator and aggregation (`scripts/sphere_ops.py`, `scripts/comparison_grid.py`, 2026-12-11) on 75 km EASE2 and 62.5 km S2S cells, per OSI455 window and per S2S pair; verifications 1–3, 6, 7 and 10–12 (`checks/results/s2_operator.md`).
 3. G1 Parcels set-up for OSI455 and S2S pair nodes (verification 8, run cost at S2S volume).
 4. C9 S2S tensor inversion at 12 h and 24 h (synthetic test; model recovery).
 5. C3/C4 single-window comparison, 15–29 Jul (D3).
