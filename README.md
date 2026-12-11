@@ -112,9 +112,16 @@ resolved or is lost across the hierarchy.
 
 ```
 .
-├── preprocessing/    (empty; planned) builds of observation, model and free-drift
-│                     intermediates for the comparison pipeline (design note §9).
-├── scripts/          NEMO configuration utilities and shared analysis code:
+├── analysis/         (planned) command-line runs that produce comparison results
+│                     (run_*.py; design note §9).
+├── checks/           (planned) one script per build-step check or data check,
+│                     named by step (s0_…, s1_…); results/ holds a Markdown
+│                     summary of each run (numbers against expected values).
+├── preprocessing/    (planned) command-line builders of observation, model and
+│                     free-drift intermediates, written to ~/Data (build_*.py;
+│                     design note §9).
+├── scripts/          Importable library (no side effects on import) and the NEMO
+│                     configuration utilities:
 │   ├── audit_domain_cfg.py   Read-only audit of domain_cfg files for inclusion
 │   │                         in the SEAICE_DYN_003 resolution hierarchy.
 │   ├── trim_domain_cfg.py    Trims a domain_cfg file to a southern band below a
@@ -127,13 +134,10 @@ resolved or is lost across the hierarchy.
 │   │                         from model output, to check nn_nevp convergence.
 │   │                         Also importable: beta_offline, and beta_from to
 │   │                         switch between offline β and NEMO's beta_evp (v2).
-│   ├── kinematics.py         Shared C-grid code: domain_cfg loading, strain
-│   │                         rates, vorticity (ζ² averaged F→T), |ζ|/total
-│   │                         deformation, halo handling, ice/deformation thresholds.
-│   └── checks/               Prototypes and data checks from the design phase,
-│                             not pipeline code (see its README): prototypes/
-│                             behind design-note numbers, data_checks/ for
-│                             verifications 9–12, figure_helpers/ for plots.
+│   └── kinematics.py         Shared C-grid code: domain_cfg loading, strain
+│                             rates, vorticity (ζ² averaged F→T), |ζ|/total
+│                             deformation, halo handling, ice/deformation thresholds.
+├── tests/            (planned) pytest on synthetic fields; runs without data.
 ├── plots/            Plotting scripts, the figures they write (.png), and
 │                     self-contained interactive explainers (.html):
 │   ├── plot_beta_vortdef_hierarchy.py    8-panel map (ORCA2–ORCA025) of β and
@@ -171,9 +175,75 @@ resolved or is lost across the hierarchy.
 │   └── single_sensor_window_pdf.html     Probability density of OSI455_single window
 │                                         length t1 − t0, all retrieved 2019 vectors;
 │                                         mean, median, percentiles, Gaussian check.
+├── archive/
+│   └── design_phase/ Prototypes and data checks from the design phase, not
+│                     pipeline code (see its README): prototypes/ behind
+│                     design-note numbers, data_checks/ for verifications 9–12,
+│                     figure_helpers/ for plots.
 └── misc/             Exploratory scripts (compute_monthly_mean.py: OSISAF 455
                       monthly means; dataset_exploring.py).
 ```
+
+## Repository conventions
+
+Adopted 2026-12-11 for the comparison pipeline (design note §9, §11). They keep
+the repository readable for anyone cloning it and each build step reviewable.
+
+**Folders by role.**
+- `scripts/`: importable library only (functions, no side effects on import);
+  modules are nouns (`satdrift.py`, `s2s_inversion.py`). The NEMO set-up
+  utilities also live here.
+- `preprocessing/` (`build_*.py`), `analysis/` (`run_*.py`) and `plots/`
+  (`plot_*.py`): command-line scripts.
+- `checks/`: one script per build-step check or data check, named by step
+  (`s0_s2s_feasibility.py`), with a Markdown summary of each run in
+  `checks/results/`.
+- `tests/`: pytest on synthetic fields, with no data needed.
+- `archive/design_phase/`: frozen design-phase code, for reference only.
+
+**Scripts.**
+- Paths and decided constants (ladder rungs, flag sets, window limits, inset
+  fraction, coverage threshold, L_c bracket, Monte Carlo draws) live in one
+  file, `scripts/config.py`, each with a pointer to its design-note section; no
+  other script hard-codes them.
+- Every script opens with a header: purpose, design-note sections and ROADMAP
+  task, inputs, outputs, and a usage example.
+- Command-line scripts take `--member`, `--product`, `--start` and `--end`;
+  ORCA025 and July 2019 are defaults only, so extending to other members and
+  months changes arguments, not code. Nothing branches on the member name.
+- Existing outputs are not overwritten without `--overwrite`; random seeds are
+  fixed and recorded; progress goes to a log.
+
+**Data.** Intermediates live outside the repository, under
+`~/Data/intermediate/SEAICE_DYN_003/comparison/`; nothing else in `~/Data` is
+written:
+
+```
+comparison/
+├── L1_obs/<product>/<YYYY>/<MM>/              observation vectors (S2S: 3–24 h pairs)
+├── L2_model/<member>/<product>/<YYYY>/<MM>/   model parcels at that product's nodes
+├── L3_tensor/<source>/<product>/              native-cell and box tensors, Monte Carlo σ
+└── s2s_tinv/<source>/                         S2S tensor inversion, observed and model
+```
+
+Files are NetCDF with units and descriptions, and record the script, its
+arguments, the git commit (with a flag for uncommitted changes), the source
+files and the creation time. Only window end points, tensors and summary σ are
+stored, never individual Monte Carlo draws or full parcel trajectories. Only
+small results (check summaries, figures) are committed.
+
+**Build steps.** Each step (design note §11) follows the same routine and starts
+only on the project lead's instruction:
+1. Brief: files, main functions, outputs and numerical pass criteria, agreed
+   before coding.
+2. Build: library code, command-line entry point and tests.
+3. Check: run the check; write `checks/results/sN_….md`, numbers against
+   expected values.
+4. Docs: README tree, ROADMAP status, and the design note if a decision was made.
+5. Review: show the diff; one commit per step, made when asked.
+
+The extension to ORCA2–ORCA05 and April–October reruns the same scripts with
+new arguments, each run with its own results summary.
 
 ## Usage
 

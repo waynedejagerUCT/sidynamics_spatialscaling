@@ -34,7 +34,7 @@ Living document: what is done and what is left. Scientific goals: [ProjectOutlin
 6. C5 correlated Monte Carlo, including S2S_tinv.
 7. Multi-day: G2 OSI455 chains with model twins; S2S_tinv 3 h series over 5 days, then the node-displacement inversion.
 
-After review of this phase, the same run extends to ORCA2–ORCA05 and to April–October. Outside the build order: D6 native `icediv`/`iceshe`; F6 ORCA025 solver test (needs v1 and the 2000 run from the external HDD); B2 and B4 decisions; free-drift null (C8) deferred. S2S_inv awaited (B7). Prototype and data-check code is kept for reference in `scripts/checks/`.
+After review of this phase, the same run extends to ORCA2–ORCA05 and to April–October. Outside the build order: D6 native `icediv`/`iceshe`; F6 ORCA025 solver test (needs v1 and the 2000 run from the external HDD); B2 and B4 decisions; free-drift null (C8) deferred. S2S_inv awaited (B7). Prototype and data-check code is kept for reference in `archive/design_phase/`. Repository and data conventions, and the per-step routine (brief, build, check, docs, diff, commit): README §Repository conventions.
 
 ---
 

@@ -2,7 +2,7 @@
 
 **Status:** **approved 2026-12-09** (decisions at approval in §11); draft 2026-11-11; revised 2026-11-16 to the spatial-comparability outline (native grids, cell-corner tensor, tensor-aggregated scale ladder; §7, §11); revised 2026-11-30 for temporal matching (D2 decided: Lagrangian kinematics), the S2S_inv product (§2; details TBC from its author) and the restriction of raw S2S to ~6–20 h pairs; revised 2026-12-09: time-threshold masking and the uncertainty treatment decided for OSI455_merged, OSI455_single and raw S2S (D2, D5, §6, §8); multi-day design decided (5-day tracked polygons, daily cohorts, free-running and re-anchored model twins, parcel-loss handling; D5, §8); flag 21 moved into the main set, {20, 30} as the sensitivity run (D5, §6); one operator for single-day and multi-day work, the 0.40–0.60 inset polygon on the bilinear interpolant of the node vectors (D4, §8). Revised 2026-12-11 for the initial analysis phase: a new stream, **S2S_tinv**, our own inversion of the raw S2S pair tensors into fixed-cell 3 h tensors (6 h fallback) (§2, D2, §6, §8, §9); raw S2S input widened to 3–24 h pairs, replacing the 6–20 h stand-alone stream; S2S_inv recorded as an hourly inverse product (§2); revised build order with a step-0 feasibility check (§11). Pipeline code is built one step at a time in the order in §11, each step started on the user's instruction. Open: S2S_inv details and its time-threshold rule (requested from its author, no reply yet; §2, D5); the S2S flag rule, the S2S_tinv bin length and its constraint strength (steps 0 and 4, §11). Analysis of OSI455_merged, OSI455_single and S2S_tinv goes ahead meanwhile. All numbers below come from
 prototype runs on v2 data (July 2019 unless stated). Product-generation facts come from the OSI-455 ATBD/PUM and Lavergne et al. (2021) (L21); see `source material/DIGEST.md`. Prototype and data-check code is kept for reference in
-`scripts/checks/` (not pipeline code; see its README); the pipeline itself is written fresh into the modules in §9.
+`archive/design_phase/` (not pipeline code; see its README); the pipeline itself is written fresh into the modules in §9.
 
 ## 1. Constraints carried into every choice
 
@@ -385,16 +385,19 @@ Expected effects of non-random loss on vorticity: the rotation-dominated share (
     - δ only contaminates the free-running position-error metric; re-anchored twins are unaffected.
   - **Alternatives (sensitivities, deferred 2026-12-09; §11):** (2) an accumulated 5-day tensor from total displacements over each vertex's own total T (corner skew diluted to about 3%); (3) daily matched windows binned by midpoint time; (4) model-assisted time synchronisation, sensitivity only.
   - **Snapshot approach, model-only.** Seeding all start and end positions and computing tensors every 12 h (00:00/12:00) from all parcels present is rejected for the comparison: no observed tensor exists at those times; mixed cohorts give a variable mesh and scale, and parcel density correlates with divergence; consecutive snapshots are correlated; seeding at end positions duplicates parcels. A fixed-scale-cluster version is acceptable for model-only analysis.
-- **Intermediates:** under `~/Data/intermediate/SEAICE_DYN_003/comparison/`.
+- **Intermediates:** under `~/Data/intermediate/SEAICE_DYN_003/comparison/`, in `L1_obs/`, `L2_model/`, `L3_tensor/` and `s2s_tinv/` (README §Repository conventions).
   - Level 1: per product and window, observation vectors in the polar frame, start and end positions and times, mean velocity, σ, flags, mask and duration class.
   - Level 2: per product, member and window, the model parcels seeded at that product's native nodes (start, midpoint and end positions, displacement and mean velocity, path-valid flag, ice concentration and β sampled along the path); the Eulerian window mean is stored alongside as a diagnostic.
   - Level 3: per product, member and window, the native-cell (inset-polygon) tensor and the aggregated tensors at each rung, with valid-area fractions and Monte Carlo σ; for chains, per link and polygon the tensor, centroid, area, skew, δ and loss category; for S2S_tinv (observed and model), per pair the pair tensor and σ_i, and per cell and bin the inverted tensor, posterior σ, pairs per value and the constraint strength used.
   - Attributes record the processing parameters, the git hash and the source files.
 
-## 9. Module layout (proposed)
+## 9. Module layout
+
+Repository and data conventions adopted 2026-12-11 (README §Repository conventions): library modules in `scripts/`, command-line builders in `preprocessing/`, comparison runs in `analysis/`, step checks in `checks/` (results in `checks/results/`), synthetic tests in `tests/`, figures in `plots/`; design-phase code frozen in `archive/design_phase/`. File names below are planned and may be refined in each step's brief.
 
 | Module | Content |
 |---|---|
+| `scripts/config.py` (new) | data roots, intermediate root and product paths; the decided constants (ladder rungs, flag sets, window limits, seam threshold, inset fraction, coverage threshold, L_c bracket, Monte Carlo draws), each pointing to its design-note section; `kinematics.DATA_ROOTS` reads from here |
 | `scripts/kinematics.py` (extend) | `find_record`, moved from the plot script; `records_in_window` (overlap weights); `model_axes`; `uv_to_polar` |
 | `scripts/sphere_ops.py` (new) | sphere geometry, polar frame, gnomonic cells, `green_tensor` on polygons, derived invariants (ζ, δ, σ_n, σ_s, D, W) |
 | `scripts/satdrift.py` (new) | readers for OSI455_merged, OSI455_single, S2S_inv (format TBC) and raw S2S (3–24 h pairs, true swath times, σ_d(T) from the L21 curve), each returning standard vectors (start and end positions, per-pixel window, σ, flags, product tag, duration class); S2S triplet noise and geolocation-bias estimate |
@@ -406,6 +409,8 @@ Expected effects of non-random loss on vorticity: the rotation-dominated share (
 | `preprocessing/build_model_intermediates.py` | Level 2 files per member and window (Lagrangian and Eulerian) |
 | `preprocessing/build_free_drift.py` | null-model velocities, processed as a "member" |
 | `tests/test_operators.py` | D2 tests (§4) plus the §11 verification items, including the S2S_tinv inversion tests (verification 14), as a runnable check |
+| `analysis/run_*.py` | comparison runs per member, product and period (single-window comparison, Monte Carlo, multi-day), writing Level 3 files |
+| `checks/sN_*.py`, `checks/results/` | one check per build step (step 0: `s0_s2s_feasibility.py`) and its Markdown summary |
 | `plots/plot_comparison_testcase.py` | test-case figures (dataviz skill) |
 
 ## 10. Initial analysis phase: test case (revised 2026-12-11)

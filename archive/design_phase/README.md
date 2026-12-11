@@ -1,4 +1,4 @@
-# scripts/checks — prototypes and data checks (not pipeline code)
+# archive/design_phase — prototypes and data checks (not pipeline code)
 
 Scratch code from the design phase of the model–satellite comparison, kept for
 reference so the numbers in `PipelineDesign_ModelSatellite.md` can be traced and
@@ -6,7 +6,7 @@ re-run. **None of this is pipeline code**: it is unreviewed, untested, written f
 one-off questions, and is to be replaced by the modules in design note §9. Each
 file's first line marks it as PROTOTYPE, DATA CHECK or FIGURE HELPER.
 
-- Run each script from its own folder (`cd scripts/checks/<folder>`). Several load
+- Run each script from its own folder (`cd archive/design_phase/<folder>`). Several load
   a sibling with `exec(open(...))` or `from proto import *`, and outputs are
   written next to the script.
 - Paths are hard-coded to `~/Data/` (OSI455, S2S, NEMO v2) and to
