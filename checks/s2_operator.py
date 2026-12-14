@@ -201,25 +201,11 @@ def planar_cells(ds, cells):
 
 
 def box_boundary_real(ds, cells, k):
-    """Green's theorem on the boundary of every fully valid OSI455 box of rung k, midpoint geometry."""
-    bg = cg.box_grid(k); nb = bg["nb"]
-    m = cells.valid_main.values
-    full = np.zeros((nb, nb), bool)
-    for by in range(nb):
-        for bx in range(nb):
-            full[by, bx] = m[by * k:(by + 1) * k, bx * k:(bx + 1) * k].all()
-    BY, BX = np.nonzero(full)
-    if not BY.size:
+    """Box-boundary Green's theorem (comparison_grid.box_boundary_tensors) and the aggregate on the same boxes."""
+    o = cg.box_boundary_tensors(ds, cells, k)
+    if o is None:
         return None
-    top = [(0, i) for i in range(k)]; right = [(j, k) for j in range(k)]
-    bottom = [(k, i) for i in range(k, 0, -1)]; left = [(j, 0) for j in range(k, 0, -1)]
-    path = np.array(top + right + bottom + left)
-    Jn = BY[:, None] * k + path[None, :, 0]; In = BX[:, None] * k + path[None, :, 1]
-    P0 = so.xyz(ds.lon0.values[Jn, In], ds.lat0.values[Jn, In]); P1 = so.xyz(ds.lon1.values[Jn, In], ds.lat1.values[Jn, In])
-    Tn = ds["T"].values[Jn, In] * 3600.0
-    Pc = so.unit(np.sum(P0 + P1, 1)); fx, fy = so.frame_at(Pc)
-    X0, Y0 = so.gnomonic(P0, Pc, fx, fy); X1, Y1 = so.gnomonic(P1, Pc, fx, fy)
-    q = so.invariants(*so.green_tensor(0.5 * (X0 + X1), 0.5 * (Y0 + Y1), (X1 - X0) / Tn, (Y1 - Y0) / Tn))
+    BY, BX, q = o
     b = cg.aggregate(cells, k, min_cov=0.0)
     return {kk: (q[kk], b[kk].values[BY, BX]) for kk in ("zeta", "div")}
 

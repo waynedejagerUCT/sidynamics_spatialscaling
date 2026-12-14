@@ -197,7 +197,7 @@ The floor serves two purposes:
 - The two native rungs are separate scales and are never compared with each other directly.
 - Coarser rungs use the same EASE2 boxes for every product and model, so all datasets meet on identical cells.
 - **Aggregate the tensor, never magnitudes** (D4). Box values are area-weighted means of the native-cell tensors, using the **midpoint-geometry areas** of the moving cells (D4). A cell belongs to a box by its start position (ice moves ~10 km/day against boxes of ≥ 150 km). For OSI455, the cells tile the boxes exactly. S2S cells (and S2S_inv cells, if its grid differs from EASE2) do not tile EASE2 boxes, so they enter with fractional-overlap weights: start-time overlap fraction × midpoint area. S2S_tinv values belong to fixed cells, so they are aggregated per bin with the fixed-cell area × fractional overlap.
-- **Coverage:** a box is kept if the valid native-cell area reaches **50%** (decided 2026-12-09 for now, to be revisited once results are in; §11). For product vs product, the threshold applies to the joint mask (D5).
+- **Coverage:** a box is kept if the valid native-cell area reaches **50%** (decided 2026-12-09 for now, to be revisited once results are in; §11). At the even rungs (150, 300, 450, 600 km) an OSI455 box with exactly half its cells valid sits on the threshold and is kept; OSI455 cell quads use the exact EASE2 grid coordinates so that tie is not decided by round-off (step 2, 2026-12-14). For product vs product, the threshold applies to the joint mask (D5).
 - **Resolution-limited flag:** every member is run at every rung. Results below a member's effective resolution are flagged, not dropped: ORCA1 below 150 km, ORCA2 below 300 km (§5).
 - Since the hierarchy comparison below the observational noise floor is model against model, it needs no observations.
 
@@ -464,7 +464,7 @@ After review of this phase, the same run extends to ORCA2–ORCA05 and to April�
 | | single {20, 21, 30} | single {20, 30} | merged {20, 21, 30} | merged {20, 30} |
 |---|---|---|---|---|
 | four-corner cells | 24 537 | 21 767 | 25 937 | 24 962 |
-| boxes 150 / 225 / 300 km | 6 120 / 2 753 / 1 491 | 5 417 / 2 419 / 1 300 | 6 449 / 2 898 / 1 586 | 6 201 / 2 780 / 1 519 |
+| boxes 150 / 225 / 300 km | 6 699 / 2 753 / 1 560 | 6 016 / 2 419 / 1 370 | 6 964 / 2 898 / 1 658 | 6 740 / 2 780 / 1 588 |
 | inset polygons lost per link | 6.3% | 12.5% | 2.8% | 5.0% |
 | polygons surviving 4 links | 77% | 59% | 89% | 81% |
 | cells with a flag-21 corner | 11.3% | 0 | 3.8% | 0 |

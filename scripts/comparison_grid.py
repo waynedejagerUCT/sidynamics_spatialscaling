@@ -59,6 +59,31 @@ def four_corner(mask):
     return m[:-1, :-1] & m[:-1, 1:] & m[1:, 1:] & m[1:, :-1]
 
 
+def corner_geometry(ds, J, I):
+    """Corner geometry of cells (J, I) in each cell's own tangent plane (midpoint centre, polar frame):
+    P0, P1 corner start/end unit vectors (n, 4, 3); Pc centre; X0, Y0, X1, Y1 start/end and Xm, Ym midpoint
+    coordinates (m); U, V corner velocities (m s-1) = (end - start) / own duration; Tn durations (s)."""
+    P0 = _corner(so.xyz(ds.lon0.values, ds.lat0.values), J, I); P1 = _corner(so.xyz(ds.lon1.values, ds.lat1.values), J, I)
+    Tn = _corner(ds["T"].values, J, I) * 3600.0
+    Pc = so.unit(np.sum(P0 + P1, 1))
+    bx, by = so.frame_at(Pc)
+    X0, Y0 = so.gnomonic(P0, Pc, bx, by); X1, Y1 = so.gnomonic(P1, Pc, bx, by)
+    return dict(P0=P0, P1=P1, Pc=Pc, Tn=Tn, X0=X0, Y0=Y0, X1=X1, Y1=Y1, Xm=0.5 * (X0 + X1), Ym=0.5 * (Y0 + Y1),
+                U=(X1 - X0) / Tn, V=(Y1 - Y0) / Tn)
+
+
+def inset_vertices(g, f):
+    """Inset-square vertices (fraction f; 0 = the corner quad) from corner_geometry output: Xi, Yi, Ui, Vi (n, 4),
+    positions and velocities by bilinear interpolation of the corners, in the CORNERS order."""
+    sq = _square(f)
+    return tuple(np.stack([_bilinear(g[k], s, w) for s, w in sq], 1) for k in ("Xm", "Ym", "U", "V"))
+
+
+def edge_circulation(X, Y, U, V):
+    """Per-edge circulation 0.5 (u_i + u_i+1) . dl (m2 s-1), edge i from vertex i to i+1; sums to A * zeta."""
+    return 0.5 * (U + np.roll(U, -1, -1)) * (np.roll(X, -1, -1) - X) + 0.5 * (V + np.roll(V, -1, -1)) * (np.roll(Y, -1, -1) - Y)
+
+
 def cell_tensors(ds, inset=None, masks=("valid_main", "valid_sens")):
     """Inset-polygon tensors on every cell that passes the four-corner rule for any of `masks`.
 
@@ -82,19 +107,10 @@ def cell_tensors(ds, inset=None, masks=("valid_main", "valid_sens")):
     J, I = np.nonzero(anyc)
     n = J.size
 
-    P0 = so.xyz(ds.lon0.values, ds.lat0.values); P1 = so.xyz(ds.lon1.values, ds.lat1.values)
-    c0, c1 = _corner(P0, J, I), _corner(P1, J, I)                       # (n, 4, 3)
-    Tn = _corner(ds["T"].values, J, I) * 3600.0                         # (n, 4) s
-    Pc = so.unit(np.sum(c0 + c1, 1))                                     # midpoint centre
-    bx, by = so.frame_at(Pc)
-    X0, Y0 = so.gnomonic(c0, Pc, bx, by); X1, Y1 = so.gnomonic(c1, Pc, bx, by)
-    Xm, Ym = 0.5 * (X0 + X1), 0.5 * (Y0 + Y1)
-    U, V = (X1 - X0) / Tn, (Y1 - Y0) / Tn
-
-    sq = _square(f)
-    Xi = np.stack([_bilinear(Xm, s, w) for s, w in sq], 1); Yi = np.stack([_bilinear(Ym, s, w) for s, w in sq], 1)
-    Ui = np.stack([_bilinear(U, s, w) for s, w in sq], 1); Vi = np.stack([_bilinear(V, s, w) for s, w in sq], 1)
-    t = so.green_tensor(Xi, Yi, Ui, Vi)
+    g = corner_geometry(ds, J, I)
+    X0, Y0, X1, Y1, Xm, Ym, Tn, Pc = (g[k] for k in ("X0", "Y0", "X1", "Y1", "Xm", "Ym", "Tn", "Pc"))
+    c0 = g["P0"]
+    t = so.green_tensor(*inset_vertices(g, f))
     q = so.invariants(*t)
 
     A0, Am, A1 = (so.polygon_area(a, b) for a, b in ((X0, Y0), (Xm, Ym), (X1, Y1)))
@@ -103,7 +119,10 @@ def cell_tensors(ds, inset=None, masks=("valid_main", "valid_sens")):
     t0 = _corner(ds.t0.values.astype("datetime64[s]").astype("f8"), J, I)
     t1 = _corner(ds.t1.values.astype("datetime64[s]").astype("f8"), J, I)
     skew = np.maximum(np.ptp(t0, 1), np.ptp(t1, 1)) / 3600.0
-    ex, ey = _TO_EASE2.transform(_corner(ds.lon0.values, J, I), _corner(ds.lat0.values, J, I))
+    if ds.attrs.get("crs") == "EPSG:6932" and "x0" in ds:                # EASE2 product: exact grid coordinates, so
+        ex, ey = _corner(ds.x0.values, J, I) * 1e3, _corner(ds.y0.values, J, I) * 1e3   # cells tile boxes exactly
+    else:                                                               # other grids: project the start positions
+        ex, ey = _TO_EASE2.transform(_corner(ds.lon0.values, J, I), _corner(ds.lat0.values, J, I))
 
     def full(v, extra=()):
         out = np.full((ny - 1, nx - 1) + extra, np.nan); out[J, I] = v; return out
@@ -133,6 +152,32 @@ def cell_tensors(ds, inset=None, masks=("valid_main", "valid_sens")):
 
 
 # ----------------------------------------------------------------------------- box ladder
+def box_path(k):
+    """Node offsets (dj, di) around the boundary of a k x k block of cells, in the CORNERS sense."""
+    return np.array([(0, i) for i in range(k)] + [(j, k) for j in range(k)]
+                    + [(k, i) for i in range(k, 0, -1)] + [(j, 0) for j in range(k, 0, -1)])
+
+
+def box_boundary_tensors(ds, cells, k, mask="valid_main"):
+    """Green's theorem on the node boundary of every EASE2 box of rung k whose k x k cells all pass `mask`
+    (OSI455 grid only: boxes are whole blocks of its cells). Midpoint geometry, own duration per node,
+    box-centre tangent plane. Returns (BY, BX, tensor dict with ux, uy, vx, vy and derived quantities),
+    or None if no box is fully valid. Used for verification 6: equals aggregate() to the tangent-plane level."""
+    nb = box_grid(k)["nb"]
+    m = cells[mask].values[:nb * k, :nb * k].reshape(nb, k, nb, k)
+    BY, BX = np.nonzero(m.all(axis=(1, 3)))
+    if not BY.size:
+        return None
+    path = box_path(k)
+    Jn = BY[:, None] * k + path[None, :, 0]; In = BX[:, None] * k + path[None, :, 1]
+    P0 = so.xyz(ds.lon0.values[Jn, In], ds.lat0.values[Jn, In]); P1 = so.xyz(ds.lon1.values[Jn, In], ds.lat1.values[Jn, In])
+    Tn = ds["T"].values[Jn, In] * 3600.0
+    Pc = so.unit(np.sum(P0 + P1, 1)); fx, fy = so.frame_at(Pc)
+    X0, Y0 = so.gnomonic(P0, Pc, fx, fy); X1, Y1 = so.gnomonic(P1, Pc, fx, fy)
+    t = so.green_tensor(0.5 * (X0 + X1), 0.5 * (Y0 + Y1), (X1 - X0) / Tn, (Y1 - Y0) / Tn)
+    return BY, BX, dict(zip(TENSOR, t), **so.invariants(*t))
+
+
 def box_grid(k):
     """EASE2 boxes of k x k OSI455 cells, anchored at the first OSI455 node (config.EASE2_NODE0_KM).
     Returns dict with x/y edges (km; y descending), centres, lon/lat of centres, side L (km), shape."""

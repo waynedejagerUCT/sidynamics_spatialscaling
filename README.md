@@ -166,6 +166,12 @@ resolved or is lost across the hierarchy.
 │   │                                     differences from 2000 with β contours.
 │   ├── plot_orca025_nevp_deformation_maps.py  Total-deformation counterpart of
 │   │                                     the vorticity maps, same scales.
+│   ├── plot_s2_green_cancellation.py     Step 2 explainer: interior cell edges
+│   │                                     cancel, so the area-weighted cell mean is
+│   │                                     Green's theorem on the box boundary (V6).
+│   ├── plot_s2_processing_strip.py       Step 2 explainer: one OSI455_single window
+│   │                                     node → cell → 150/300 km box (--with-s2s
+│   │                                     adds a raw S2S pair row).
 │   ├── vp_loops_vs_evp_nudging.html      Interactive explainer: VP nested loops vs
 │   │                                     EVP subcycles nudging towards balance.
 │   ├── explainer_scale_lenses.html       Interactive explainer: a synthetic vortex
@@ -287,6 +293,14 @@ python plots/plot_orca025_nevp_vorticity_maps.py --times 2019-09-01T12:00 2019-1
 
 ```bash
 python plots/plot_orca025_nevp_deformation_maps.py --times 2019-09-01T12:00 2019-10-01T12:00 2019-10-30T12:00
+```
+
+```bash
+python plots/plot_s2_green_cancellation.py --window 2019-07-16
+```
+
+```bash
+python plots/plot_s2_processing_strip.py --window 2019-07-16 --with-s2s
 ```
 
 The two time-series scripts cache per-record results as CSV in
